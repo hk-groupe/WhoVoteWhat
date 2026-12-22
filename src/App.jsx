@@ -9,7 +9,6 @@ import { BadgeStatut, BadgeProgramme } from './Badges.jsx'
 import { NomInformel } from './NomInformel.jsx'
 import { couleurScore } from './couleurScore.mjs'
 import LegendeLabels from './LegendeLabels.jsx'
-import CandidatsVides from './CandidatsVides.jsx'
 
 const NAV = [
   { id: 'accueil', label: 'Accueil', emoji: '🏠' },
@@ -54,10 +53,10 @@ function Navigation({ ecran, naviguer }) {
 const NB_MIN = 10
 const NB_MAX = 100
 
-function bornageNb(valeur, min = NB_MIN, max = NB_MAX) {
+function bornageNb(valeur) {
   const n = Number.parseInt(valeur, 10)
-  if (!Number.isFinite(n)) return min
-  return Math.min(max, Math.max(min, n))
+  if (!Number.isFinite(n)) return NB_MIN
+  return Math.min(NB_MAX, Math.max(NB_MIN, n))
 }
 
 function melanger(liste) {
@@ -94,24 +93,18 @@ function tirerQuestions(toutes, nb) {
 export default function App() {
   const [ecran, setEcran] = React.useState('accueil')
   const [donnees, setDonnees] = React.useState(null)
-  const [nbQuestions, setNbQuestions] = React.useState(20)
-  const [saisieNb, setSaisieNb] = React.useState('20')
 
   React.useEffect(() => {
-    chargerDonnees().then((nouvellesDonnees) => {
-      setDonnees(nouvellesDonnees)
-      const max = Math.min(NB_MAX, Math.max(1, nouvellesDonnees.questions?.length ?? NB_MAX))
-      const min = Math.min(NB_MIN, max)
-      setNbQuestions((nombre) => bornageNb(nombre, min, max))
-      setSaisieNb((saisie) => String(bornageNb(saisie, min, max)))
-    }).catch(() => setDonnees({}))
+    chargerDonnees().then(setDonnees).catch(() => setDonnees({}))
   }, [])
+  const [nbQuestions, setNbQuestions] = React.useState(20)
+  const [saisieNb, setSaisieNb] = React.useState('20')
 
   function majSaisieNb(valeur) {
     setSaisieNb(valeur)
     const nettoyee = valeur.replace(/\D/g, '').slice(0, 3)
     if (nettoyee === '') return
-    setNbQuestions(bornageNb(nettoyee, nbMinQuestions, nbMaxQuestions))
+    setNbQuestions(bornageNb(nettoyee))
   }
   const [questions, setQuestions] = React.useState([])
   const [qIndex, setQIndex] = React.useState(0)
@@ -121,9 +114,7 @@ export default function App() {
 
 
   function demarrer() {
-    const questionsDisponibles = donnees.questions ?? []
-    if ((donnees.candidats ?? []).length === 0 || questionsDisponibles.length === 0) return
-    setQuestions(tirerQuestions(questionsDisponibles, Math.min(nbQuestions, questionsDisponibles.length)))
+    setQuestions(tirerQuestions(donnees.questions ?? [], nbQuestions))
     setQIndex(0)
     setReponses({})
     setEcran('quiz')
@@ -178,9 +169,6 @@ export default function App() {
   const candidats = donnees.candidats ?? []
   const themes = donnees.themes ?? {}
   const legendes = donnees.legendes ?? {}
-  const quizDisponible = candidats.length > 0 && (donnees.questions ?? []).length > 0
-  const nbMaxQuestions = Math.min(NB_MAX, Math.max(1, donnees.questions?.length ?? NB_MAX))
-  const nbMinQuestions = Math.min(NB_MIN, nbMaxQuestions)
 
   if (ecran === 'backoffice') {
     return (
@@ -207,7 +195,7 @@ export default function App() {
           <Navigation ecran={ecran} naviguer={naviguer} />
         </div>
 
-        {ecran === 'quiz-config' && candidats.length > 0 && (
+        {ecran === 'quiz-config' && (
           <p className="tagline">Trouvez le candidat 2027 qui vous ressemble, en quelques questions simples 🚀</p>
         )}
       </header>
@@ -224,9 +212,9 @@ export default function App() {
             <p>Découvrez les sections du site pour mieux comprendre les programmes et les votes de vos élus :</p>
             <ul className="points">
               <li>🎯 <strong>Le quiz</strong> — configurez et lancez votre quiz pour trouver le candidat qui vous ressemble</li>
-              <li>✍️ <strong>Compose ton programme</strong> — piochez parmi les propositions des programmes 2027 éligibles, puis comparez votre programme à celui des candidats affichés</li>
+              <li>✍️ <strong>Compose ton programme</strong> — piochez parmi les propositions des programmes 2027 publiés, puis comparez votre programme à celui des candidats : points communs et divergences</li>
               <li>🗳️ <strong>Que votent-ils ?</strong> — le récap des votes : qui a voté quoi à l'Assemblée</li>
-              <li>👥 <strong>Les candidats</strong> — uniquement les candidatures officielles dont le programme 2027 est disponible</li>
+              <li>👥 <strong>Les candidats</strong> — les candidats ayant publié leur programme 2027, en attendant la liste officielle</li>
               <li>📅 <strong>Le calendrier</strong> — toutes les élections à venir, en France et en Europe</li>
               <li>🔍 <strong>Notre transparence</strong> — comment ce site fonctionne, sources et méthode</li>
             </ul>
@@ -239,21 +227,11 @@ export default function App() {
           <button className="retour" onClick={() => setEcran('backoffice')}>🛠️ Back-office (admin)</button>
         </section>
       )}
-      {ecran === 'quiz-config' && (!quizDisponible ? (
-        <section className="accueil">
-          {candidats.length === 0 ? <CandidatsVides /> : (
-            <div className="bloc" role="status">
-              <h2>🎯 Quiz bientôt disponible</h2>
-              <p>Aucune position vérifiable issue des programmes éligibles n'est encore enregistrée. Le quiz sera activé dès que ces positions seront disponibles.</p>
-            </div>
-          )}
-          <button className="retour" onClick={() => setEcran('accueil')}>← Retour à l'accueil</button>
-        </section>
-      ) : (
+      {ecran === 'quiz-config' && (
         <section className="accueil">
           <div className="bloc">
             <h2>Ce sont vos idées qui comptent 🎯</h2>
-            <p>Répondez à des questions sur les propositions des candidatures officielles à la présidentielle 2027. Chaque position est issue du <strong>programme 2027 publié</strong> du candidat.</p>
+            <p>Répondez à des questions sur les propositions des candidats ayant publié leur programme à la présidentielle 2027. Chaque position est issue du <strong>programme 2027 publié</strong> du candidat.</p>
             <ul className="points">
               <li>✅ 100 % sourcé : programmes officiels uniquement</li>
               <li>🎲 À chaque quiz : des questions différentes, tirées au hasard</li>
@@ -268,20 +246,20 @@ export default function App() {
                   inputMode="numeric"
                   className="saisie-nb"
                   value={saisieNb}
-                  min={nbMinQuestions}
-                  max={nbMaxQuestions}
+                  min={NB_MIN}
+                  max={NB_MAX}
                   aria-label="Nombre de questions"
                   onChange={(e) => majSaisieNb(e.target.value)}
-                  onBlur={(e) => { setNbQuestions(bornageNb(e.target.value, nbMinQuestions, nbMaxQuestions)); setSaisieNb(String(bornageNb(e.target.value, nbMinQuestions, nbMaxQuestions))) }}
+                  onBlur={(e) => { setNbQuestions(bornageNb(e.target.value)); setSaisieNb(String(bornageNb(e.target.value))) }}
                 />
-                <span className="saisie-nb-aide">entre {nbMinQuestions} et {nbMaxQuestions} questions</span>
+                <span className="saisie-nb-aide">entre {NB_MIN} et {NB_MAX} questions</span>
               </div>
             </div>
             <button className="btn-principal" onClick={demarrer}>C'est parti ! 🔥</button>
           </div>
           <button className="retour" onClick={() => setEcran('accueil')}>← Retour à l'accueil</button>
         </section>
-      ))}
+      )}
       {ecran === 'recap-votes' && <RecapVotes onRetour={() => setEcran('accueil')} />}
       {ecran === 'compose-programme' && donnees && <ComposeProgramme donnees={donnees} onRetour={() => setEcran('accueil')} />}
       {ecran === 'candidats' && <Candidats donnees={donnees} onOuvrir={() => naviguer('quiz-config')} />}
@@ -310,8 +288,8 @@ export default function App() {
             <h3>📚 Comment les sources sont obtenues</h3>
             <p>Toutes les positions proviennent <strong>exclusivement de sources officielles</strong> :</p>
             <ul className="points">
-              <li>🏛️ Les candidatures validées par le <a href="https://www.conseil-constitutionnel.fr/" target="_blank" rel="noreferrer">Conseil constitutionnel ↗</a></li>
-              <li>📄 Les programmes 2027 disponibles sur les sites de campagne officiels des candidats</li>
+              <li>🏛️ Le suivi de la future liste officielle des candidatures sur le <a href="https://www.conseil-constitutionnel.fr/" target="_blank" rel="noreferrer">site du Conseil constitutionnel ↗</a></li>
+              <li>📄 Les programmes 2027 publiés sur les sites de campagne officiels des candidats représentés</li>
               <li>🏛️ Les professions de foi publiées par le <a href="https://programme-candidats.interieur.gouv.fr/" target="_blank" rel="noreferrer">ministère de l'Intérieur ↗</a></li>
               <li>🗳️ Les analyses officielles des scrutins publics de l'Assemblée nationale — <a href="https://www.assemblee-nationale.fr/dyn/17/scrutins" target="_blank" rel="noreferrer">assemblee-nationale.fr/dyn/17/scrutins ↗</a> — pour la rubrique « Récap des votes »</li>
               <li>📖 Des fiches institutionnelles pour les liens « En savoir plus » — liste complète ci-dessous :</li>
@@ -323,8 +301,8 @@ export default function App() {
                 </li>
               ))}
             </ul>
-            <p>La position de chaque candidat est accompagnée de la <strong>citation exacte de son programme</strong> — vous la retrouvez dans les résultats, question par question. Les positions « nuancées » sont neutralisées dans le score et une question sans position vérifiée est ignorée pour le candidat concerné.</p>
-            <p><strong>Règle de publication :</strong> seuls les candidats dont la candidature est officielle et dont le programme 2027 est disponible sont présentés. Les anciens programmes, prises de parole et positions de repli sont exclus des données publiques, y compris du quiz et du comparateur.</p>
+            <p>La position de chaque candidat est accompagnée de la <strong>citation exacte de son programme</strong> — vous la retrouvez dans les résultats, question par question. Lorsqu'un candidat n'a pas pris position ou s'est exprimé avec nuance, il est classé « nuancé » plutôt que d'interpréter son silence.</p>
+            <p><strong>Règle éditoriale :</strong> les candidats sans programme 2027 publié ne sont pas intégrés au site. En attendant la liste officielle du Conseil constitutionnel, les candidats déclarés ayant publié leur programme sont présentés ; leur statut officiel sera mis à jour après publication de cette liste.</p>
           </div>
 
           <div className="bloc">
@@ -416,7 +394,15 @@ export default function App() {
       {ecran === 'resultat' && (() => {
         const scores = calculerScores()
         if (scores.length === 0) {
-          return <section className="resultat"><CandidatsVides /><button className="btn-principal" onClick={recommencer}>🔄 Retour au quiz</button></section>
+          return (
+            <section className="resultat">
+              <div className="bloc" role="status">
+                <h2>📭 Aucun programme à comparer</h2>
+                <p>Aucun programme 2027 n'est encore intégré au site.</p>
+              </div>
+              <button className="btn-principal" onClick={recommencer}>🔄 Retour au quiz</button>
+            </section>
+          )
         }
         const gagnant = scores[0]
         const rangGlobal = new Map(scores.map((s, i) => [s.candidat.id, i + 1]))
@@ -439,7 +425,7 @@ export default function App() {
                   <span className="nom"><NomInformel candidat={s.candidat} /></span>
                   <span className="badges-ligne">
                     <BadgeStatut statut={s.candidat.statut} />
-                    <BadgeProgramme publie nom={s.candidat.nom} />
+                    <BadgeProgramme nom={s.candidat.nom} />
                   </span>
                   <div className="jauge"><div style={{ width: `${s.score}%`, background: couleurScore(s.score) }}></div></div>
                   <span className="pct">{s.score}%</span>
@@ -454,7 +440,7 @@ export default function App() {
                     <NomInformel candidat={s.candidat} /> · {s.nbAccords} accords
                     <span className="badges-ligne">
                       <BadgeStatut statut={s.candidat.statut} />
-                      <BadgeProgramme publie nom={s.candidat.nom} />
+                      <BadgeProgramme nom={s.candidat.nom} />
                     </span>
                   </h4>
                   <ul>

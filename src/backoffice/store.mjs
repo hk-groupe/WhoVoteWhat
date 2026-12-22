@@ -2,9 +2,7 @@
 // Repli : si le backend n'est pas joignable, on retombe sur les données du code source
 // (programmes.mjs), exportables/importables en JSON comme avant.
 import { CANDIDATS, THEMES, QUESTIONS, INFOS, RESULTATS_LEGEND } from '../data/programmes.mjs'
-import { fusionnerPositions, SOURCES_BASE } from '../data/positions-complements.mjs'
 import * as api from '../api/client.mjs'
-import { filtrerDonneesPubliques } from '../candidatsVisibles.mjs'
 
 const CLE_SESSION = 'votons-session'
 
@@ -12,23 +10,18 @@ export const BASE = {
   candidats: CANDIDATS,
   legendes: RESULTATS_LEGEND,
   themes: THEMES,
-  questions: fusionnerPositions(JSON.parse(JSON.stringify(QUESTIONS))),
+  questions: JSON.parse(JSON.stringify(QUESTIONS)),
   infos: INFOS,
-  sourcesBase: SOURCES_BASE,
 }
 
 export const donneesDefaut = () => JSON.parse(JSON.stringify(BASE))
 
-export async function chargerDonneesAdministration() {
+export async function chargerDonnees() {
   try {
     return await api.chargerContenu()
   } catch {
     return donneesDefaut()
   }
-}
-
-export async function chargerDonnees() {
-  return filtrerDonneesPubliques(await chargerDonneesAdministration())
 }
 
 export async function sauvegarderDonnees(donnees, jeton) {

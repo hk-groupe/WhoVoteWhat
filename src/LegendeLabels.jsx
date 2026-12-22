@@ -1,14 +1,16 @@
 import React from 'react'
-import { BadgeStatut, BadgeProgramme } from './Badges.jsx'
+import { BadgeProgramme } from './Badges.jsx'
 
 export default function LegendeLabels() {
   return (
     <div className="bloc legende-statuts">
-      <h3>🔑 Une sélection vérifiée</h3>
-      <p>Seules les candidatures officielles disposant déjà d'un programme 2027 sont présentées sur le site.</p>
+      <h3>🔑 Des programmes 2027 publiés</h3>
+      <p>
+        En attendant la liste officielle du Conseil constitutionnel, le site présente les candidats ayant publié leur
+        programme 2027. Les candidats sans programme ne sont pas intégrés au site.
+      </p>
       <ul>
-        <li><BadgeStatut statut="officiel" /></li>
-        <li><BadgeProgramme publie nom="Le candidat" /></li>
+        <li><BadgeProgramme nom="Le candidat" /></li>
       </ul>
     </div>
   )

@@ -1,16 +1,15 @@
 import React from 'react'
 import { STATUTS } from '../data/programmes.mjs'
 import {
-  chargerDonneesAdministration, sauvegarderDonnees, reinitialiserDonnees, exporterJSON, importerJSON,
+  chargerDonnees, sauvegarderDonnees, reinitialiserDonnees, exporterJSON, importerJSON,
   memoriserSession, sessionEnCours, oublieSession,
 } from './store.mjs'
 import {
   apiDisponible, connexionAdmin, deconnexionAdmin, chargerComptes, creerCompte, supprimerCompteApi,
   changerMotDePasse,
 } from '../api/client.mjs'
-import { estCandidatAffichable } from '../candidatsVisibles.mjs'
 
-const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', sourceLabel: '', statut: 'declare', programmeDisponible: false }
+const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', sourceLabel: '' }
 const THEME_VIDE = { label: '', emoji: '📌' }
 const INFO_VIDE = { titre: '', url: '' }
 
@@ -45,7 +44,7 @@ export default function BackOffice({ onFermer }) {
   }, [session?.jeton])
 
   React.useEffect(() => {
-    chargerDonneesAdministration().then(setDonnees).catch(() => setDonnees(null))
+    chargerDonnees().then(setDonnees).catch(() => setDonnees(null))
     apiDisponible().then(setApiHs.bind(null, false)).catch(() => setApiHs(true))
   }, [])
 
@@ -123,9 +122,7 @@ export default function BackOffice({ onFermer }) {
   function ajouterCandidat() { setCandidatEdite({ ...CANDIDAT_VIDE }) }
   function enregistrerCandidat() {
     if (!candidatEdite.id || !candidatEdite.nom) return flash('⚠️ id et nom obligatoires')
-    if (candidatEdite.programmeDisponible && !candidatEdite.programme?.trim()) {
-      return flash('⚠️ URL du programme obligatoire lorsqu’il est disponible')
-    }
+    if (!candidatEdite.programme?.trim()) return flash('⚠️ URL du programme 2027 obligatoire')
     const existant = donnees.candidats.find((c) => c.id === candidatEdite.id)
     const candidats = existant
       ? donnees.candidats.map((c) => (c.id === candidatEdite.id ? candidatEdite : c))
@@ -135,9 +132,20 @@ export default function BackOffice({ onFermer }) {
     flash('✅ Candidat enregistré')
   }
   function supprimerCandidat(id) {
-    if (!confirm(`Supprimer le candidat « ${id} » ? Ses positions seront perdues.`)) return
-    persist({ ...donnees, candidats: donnees.candidats.filter((c) => c.id !== id) })
-    flash('🗑️ Candidat supprimé')
+    if (!confirm(`Supprimer le candidat « ${id} » ? Ses positions et sa légende seront aussi supprimées.`)) return
+    const questions = donnees.questions.map((q) => ({
+      ...q,
+      positions: Object.fromEntries(Object.entries(q.positions ?? {}).filter(([cid]) => cid !== id)),
+    }))
+    const legendes = { ...donnees.legendes }
+    delete legendes[id]
+    persist({
+      ...donnees,
+      candidats: donnees.candidats.filter((c) => c.id !== id),
+      questions,
+      legendes,
+    })
+    flash('🗑️ Candidat et données associées supprimés')
   }
 
   // ── CRUD Légendes ──
@@ -271,7 +279,7 @@ export default function BackOffice({ onFermer }) {
       {/* ── Candidats ── */}
       {onglet === 'candidats' && (
         <div className="bo-contenu">
-          <p className="bo-note">Seuls les candidats avec le statut « Candidature officielle », le programme disponible et une URL de programme sont publiés. Vérifiez le statut sur le <a href="https://www.conseil-constitutionnel.fr/" target="_blank" rel="noreferrer">site du Conseil constitutionnel ↗</a>.</p>
+          <p className="bo-note">N’ajoutez que des candidats ayant publié leur programme 2027 : une URL de programme est obligatoire. En attendant la liste officielle du <a href="https://www.conseil-constitutionnel.fr/" target="_blank" rel="noreferrer">Conseil constitutionnel ↗</a>, les candidats déclarés avec un programme publié peuvent être présentés.</p>
           <button className="btn-principal" onClick={ajouterCandidat}>+ Ajouter un candidat</button>
           {candidatEdite && (
             <div className="bo-formulaire">
@@ -297,14 +305,6 @@ export default function BackOffice({ onFermer }) {
                   ))}
                 </select>
               </label>
-              <label className="bo-case">
-                <input
-                  type="checkbox"
-                  checked={candidatEdite.programmeDisponible === true}
-                  onChange={(e) => setCandidatEdite({ ...candidatEdite, programmeDisponible: e.target.checked })}
-                />
-                Programme 2027 disponible
-              </label>
               <div className="bo-actions">
                 <button className="btn-principal" onClick={enregistrerCandidat}>Enregistrer</button>
                 <button className="btn-principal" onClick={() => setCandidatEdite(null)}>Annuler</button>
@@ -312,12 +312,11 @@ export default function BackOffice({ onFermer }) {
             </div>
           )}
           <table className="bo-table">
-            <thead><tr><th>id</th><th>Nom</th><th>Parti</th><th>Publication</th><th>Légende</th><th>Actions</th></tr></thead>
+            <thead><tr><th>id</th><th>Nom</th><th>Parti</th><th>Légende</th><th>Actions</th></tr></thead>
             <tbody>
               {donnees.candidats.map((c) => (
                 <tr key={c.id}>
                   <td>{c.id}</td><td>{c.nom}</td><td>{c.parti}</td>
-                  <td>{estCandidatAffichable(c) ? '✅ Publié' : '— Masqué'}<br /><small>{STATUTS[c.statut]?.label ?? c.statut} · programme {c.programmeDisponible === true ? 'disponible' : 'indisponible'}</small></td>
                   <td>
                     <button className="bo-mini" onClick={() => setLegendeEditee({ id: c.id, texte: donnees.legendes[c.id] || '' })}>
                       {donnees.legendes[c.id] ? '✏️ Modifier' : '➕ Définir'}
