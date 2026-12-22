@@ -23,7 +23,7 @@ export function BadgeProgramme({ publie, nom }) {
       <span className="infobulle-texte" role="tooltip" style={{ background: p.couleur }}>
         {publie
           ? `${nom} a publié son programme de campagne : les propositions affichées sont directement issues de son programme officiel.`
-          : `${nom} n'a pas encore publié son programme de campagne 2027. Les propositions affichées s'appuient sur son ancien programme ou ses prises de position publiques.`}
+          : `${nom} n'est pas présenté sur le site tant que son programme de campagne 2027 n'est pas disponible.`}
       </span>
     </span>
   )

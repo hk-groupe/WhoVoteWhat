@@ -51,14 +51,17 @@ async function chargerEtat() {
   }
 }
 
-// Un contenu persisté avant l'ajout de nouveaux candidats dans le code ne doit pas
-// les masquer : on fusionne les candidats et positions manquants au chargement.
-// Les candidats existants (mêmes ids) ne sont PAS modifiés — les éditions du back-office sont préservées ;
-// seuls les nouveaux sont ajoutés, avec leurs positions issues du code source.
-function harmoniserContenu(contenu) {
+// Les nouveaux dossiers et positions sont fusionnés au chargement pour le back-office.
+// Les éditions existantes sont préservées ; seul un indicateur programmeDisponible absent est initialisé.
+export function harmoniserContenu(contenu) {
   if (!contenu || !Array.isArray(contenu.candidats)) return CONTENU_DEFAUT
+  const candidatsSource = new Map(CANDIDATS.map((c) => [c.id, c]))
   const idsConnus = new Set(contenu.candidats.map((c) => c.id))
-  const candidatsFusionnes = [...contenu.candidats]
+  const candidatsFusionnes = contenu.candidats.map((c) => {
+    const source = candidatsSource.get(c.id)
+    if (c.programmeDisponible !== undefined || source?.programmeDisponible === undefined) return c
+    return { ...c, programmeDisponible: source.programmeDisponible }
+  })
   for (const c of CANDIDATS) {
     if (!idsConnus.has(c.id)) candidatsFusionnes.push(JSON.parse(JSON.stringify(c)))
   }

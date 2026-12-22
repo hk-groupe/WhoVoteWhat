@@ -28,6 +28,7 @@ Navigateur ── /api/* ───────────┘         │
 ```
 
 - **Repli gracieux** : si l'API est injoignable, le front retombe sur les données du code source (`src/data/programmes.mjs`) — le site reste consultable.
+- **Filtrage public centralisé** : `src/candidatsVisibles.mjs` ne conserve que les candidatures officielles avec `programmeDisponible: true` et une URL de programme. Les positions de repli et les propositions des autres dossiers sont exclues avant le rendu ; le back-office charge séparément les données complètes.
 - **Fusion automatique** : au démarrage, l'API fusionne les candidats/positions du code source dans `server/data/contenu.json` (les éditions back-office ne sont jamais écrasées).
 
 ## 📁 Structure du projet
@@ -38,6 +39,8 @@ Navigateur ── /api/* ───────────┘         │
 │   ├── App.jsx                 # écrans : accueil, quiz, résultats, transparence
 │   ├── ComposeProgramme.jsx    # « Compose ton programme » (sélection + comparatif)
 │   ├── Candidats.jsx           # fiches candidats
+│   ├── CandidatsVides.jsx      # message lorsqu'aucun dossier n'est éligible
+│   ├── candidatsVisibles.mjs   # filtre public des candidats, positions et propositions
 │   ├── RecapVotes.jsx          # scrutins de l'Assemblée
 │   ├── Calendrier.jsx          # élections à venir
 │   ├── Badges.jsx              # badges statut / programme (info-bulles)
@@ -48,7 +51,7 @@ Navigateur ── /api/* ───────────┘         │
 │   ├── api/client.mjs          # client API du front
 │   └── data/
 │       ├── programmes.mjs      # ⭐ candidats, statuts, questions, positions, thèmes
-│       ├── positions-complements.mjs  # sources de repli (sourcesBase), positions complémentaires
+│       ├── positions-complements.mjs  # historique éditorial, exclu des données publiques
 │       └── propositions-programmes.mjs # propositions extraites des programmes officiels
 ├── server/
 │   ├── index.mjs               # API (contenu partagé, comptes, sessions)
@@ -66,9 +69,10 @@ Navigateur ── /api/* ───────────┘         │
 
 | Je veux changer… | Fichier |
 |---|---|
-| Un candidat (nom, parti, couleur, statut, URL programme) | `src/data/programmes.mjs` → `CANDIDATS` |
+| Un candidat (nom, parti, couleur, statut, URL programme, `programmeDisponible`) | `src/data/programmes.mjs` → `CANDIDATS` ou back-office |
 | Une question du quiz ou une position sourcée | `src/data/programmes.mjs` → `QUESTIONS` |
-| Les sources de repli (programme non publié) | `src/data/positions-complements.mjs` → `SOURCES_BASE` |
+| La règle de visibilité publique | `src/candidatsVisibles.mjs` |
+| L'historique éditorial des positions de repli | `src/data/positions-complements.mjs` → `SOURCES_BASE` |
 | Les thèmes (labels, emojis) | `src/data/programmes.mjs` → `THEMES` |
 | Les libellés des badges de statut | `src/data/programmes.mjs` → `STATUTS` |
 | Le code couleur des scores | `src/couleurScore.mjs` |
@@ -99,6 +103,7 @@ Vite proxifie `/api` vers le port 4000 : le front et le back-office fonctionnent
 ### Vérifier l'installation
 
 ```bash
+npm test       # tests du filtrage public
 npm run lint   # 0 erreur attendu
 npm run build  # génère dist/
 ```
@@ -283,7 +288,7 @@ Sans Node, déployez uniquement `dist/` : le site reste **totalement fonctionnel
 
 Rapport : `server/data/rapport-maj.json`. Exit code 1 si une étape échoue (cron enverra la sortie par e-mail). Option `--commit` : commite les fichiers régénérés.
 
-**Ce qui reste éditorial** (pas d'API publique fiable) : statuts des candidatures, positions sur les questions, prises de parole — signalés dans le rapport, mis à jour via le back-office.
+**Ce qui reste éditorial** (pas d'API publique fiable) : statuts des candidatures, indicateur `programmeDisponible`, URL des programmes et positions sur les questions — vérifiés et mis à jour via le back-office. Seuls les dossiers officiels avec un programme disponible sont publiés ; les positions de repli restent exclues.
 
 ```cron
 0 4 * * * cd /srv/WhoVoteWhat && /usr/bin/node scripts/maj-quotidienne.mjs --commit >> /var/log/votons-maj.log 2>&1
@@ -291,9 +296,9 @@ Rapport : `server/data/rapport-maj.json`. Exit code 1 si une étape échoue (cro
 
 ## ✅ Vérifier la mise en production
 
-- Le site se charge : page « 👥 Les candidats » affiche **19 candidats**.
-- Bandeaux « ⚠️ » sur les fiches des candidats sans programme 2027 publié.
-- Le quiz fonctionne et classe tous les candidats.
+- Le site se charge : la page « 👥 Les candidats » affiche uniquement les dossiers éligibles, ou le message d'attente si aucun ne remplit les deux conditions.
+- Le back-office affiche la colonne « Publication » et permet de modifier le statut ainsi que `programmeDisponible` sans masquer les autres dossiers à l'édition.
+- Le quiz fonctionne avec les seuls candidats et positions éligibles ; sans position vérifiable, il affiche un message d'attente au lieu d'un classement vide.
 - « 🗳️ Récap des votes » affiche les scrutins (données consolidées depuis l'API).
 - Le back-office est accessible depuis le menu (connexion requise, `CLE_SECRETE` configurée).
 - `https://votons.app/api/contenu` répond en JSON.

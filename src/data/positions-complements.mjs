@@ -1,9 +1,7 @@
-// Positions complémentaires des candidats n'ayant pas encore publié leur programme 2027.
-// Base documentaire, pour chaque position :
+// Historique éditorial des positions des candidats sans programme 2027 publié.
 //   base: 'ancien_programme'  → programme de campagne précédent (principalement 2022)
 //   base: 'prise_de_parole'   → déclarations publiques documentées (discours, interviews, votes à l'Assemblée)
-// Chaque candidat référence ici une sourceUrl officielle (site, programme ou page de scrutins).
-// Ces positions ne remplacent pas un programme 2027 : elles sont signalées comme telles dans l'interface.
+// Ces positions sont conservées pour le back-office et exclues des données publiques.
 
 export const SOURCES_BASE = {
   retailleau: { url: 'https://www.senat.fr/senateur/retailleau_bruno04033b.html', label: 'Fiche officielle de Bruno Retailleau au Sénat (travaux parlementaires)' },

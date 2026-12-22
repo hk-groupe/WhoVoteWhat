@@ -373,6 +373,8 @@ body {
   outline: none;
   border-color: var(--violet);
 }
+.bo-formulaire .bo-case { display: flex; align-items: center; gap: 10px; }
+.bo-formulaire .bo-case input { width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--violet); }
 .bo-table {
   width: 100%;
   border-collapse: collapse;

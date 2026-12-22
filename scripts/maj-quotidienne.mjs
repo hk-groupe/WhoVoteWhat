@@ -8,9 +8,10 @@
 //   4. Contrôle de cohérence : nouveaux candidats du code absents du contenu persisté
 //
 // Ce qui reste éditorial (pas d'API publique fiable) :
-//   - statuts des candidatures (déclaré / officiel / conditionnel)
-//   - positions sur les questions du quiz, prises de parole
+//   - statuts des candidatures et indicateur programmeDisponible
+//   - positions sur les questions du quiz issues des programmes 2027
 //   → le script les SIGNALE dans le rapport, un humain les met à jour via le back-office.
+// Le filtrage public exclut les dossiers non éligibles et les positions de repli.
 //
 // Sortie : exit 0 si tout est OK, exit 1 si au moins une étape échoue
 // (cron enverra le rapport par e-mail si configuré).
@@ -135,7 +136,7 @@ try {
     rapport.candidatsAbsentsDuContenu = absents.map((c) => c.nom)
     if (absents.length > 0) {
       console.warn(`⚠️  ${absents.length} candidat(s) du code absents du contenu persisté : ${absents.map((c) => c.nom).join(', ')}`)
-      console.warn('   → ils seront servis quand même (fusion automatique), mais leurs données back-office seront à compléter.')
+      console.warn('   → ils seront ajoutés au back-office (fusion automatique), mais resteront masqués tant que les conditions de publication ne sont pas remplies.')
     } else {
       console.log('✅ Tous les candidats du code sont présents dans le contenu persisté')
     }

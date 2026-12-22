@@ -1,5 +1,3 @@
-// statut : 'declare' = candidat déclaré, 'conditionnelle' = candidature conditionnelle
-// (liste au 12 octobre 2026, source : electionpresidentielle2027.com/candidats-presidentielle-2027/)
 export const STATUTS = {
   declare: {
     label: 'Candidat déclaré',
@@ -36,6 +34,7 @@ export const CANDIDATS = [
     site: 'https://melenchon2027.fr/',
     programme: 'https://melenchon2027.fr/programme/decouvrir/',
     sourceLabel: 'L\'Avenir en commun (melenchon2027.fr)',
+    programmeDisponible: true,
     statut: 'declare',
   },
   {
@@ -46,6 +45,7 @@ export const CANDIDATS = [
     site: 'https://glucks2027.fr/',
     programme: 'https://www.wikiglucksmann.fr/programme.html',
     sourceLabel: 'Programme Place publique (place-publique.eu)',
+    programmeDisponible: true,
     statut: 'declare',
   },
   {
@@ -56,6 +56,7 @@ export const CANDIDATS = [
     site: 'https://attalpresident.fr/',
     programme: 'https://attalpresident.fr/',
     sourceLabel: 'attalpresident.fr',
+    programmeDisponible: true,
     statut: 'declare',
   },
   {
@@ -66,6 +67,7 @@ export const CANDIDATS = [
     site: 'https://www.edouardphilippe.fr/',
     programme: 'https://www.edouardphilippe.fr/',
     sourceLabel: 'edouardphilippe.fr',
+    programmeDisponible: true,
     statut: 'declare',
   },
   {
@@ -76,6 +78,7 @@ export const CANDIDATS = [
     site: 'https://marinelepen.com/',
     programme: 'https://rassemblementnational.fr/',
     sourceLabel: 'rassemblementnational.fr',
+    programmeDisponible: true,
     statut: 'declare',
   },
   {
@@ -86,6 +89,7 @@ export const CANDIDATS = [
     site: 'https://www.senat.fr/senateur/retailleau_bruno04033b.html',
     programme: 'https://www.senat.fr/senateur/retailleau_bruno04033b.html',
     sourceLabel: 'Fiche Sénat de Bruno Retailleau (senat.fr)',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -96,6 +100,7 @@ export const CANDIDATS = [
     site: 'https://www.hatvp.fr/fiche-nominative/?declarant=zemmour-eric',
     programme: 'https://www.hatvp.fr/fiche-nominative/?declarant=zemmour-eric',
     sourceLabel: 'Fiche HATVP d\'Éric Zemmour (hatvp.fr)',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -106,6 +111,7 @@ export const CANDIDATS = [
     site: 'https://www.nous-france.fr/',
     programme: 'https://www.nous-france.fr/',
     sourceLabel: 'nous-france.fr',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -116,6 +122,7 @@ export const CANDIDATS = [
     site: 'https://lisnard2027.fr/',
     programme: 'https://www.unenouvelleenergie.fr/',
     sourceLabel: 'Nouvelle Énergie (unenouvelleenergie.fr)',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -126,6 +133,7 @@ export const CANDIDATS = [
     site: 'https://www.fabienroussel2027.fr/',
     programme: 'https://www.fabienroussel2027.fr/',
     sourceLabel: 'Campagne 2027 de Fabien Roussel (fabienroussel2027.fr)',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -136,6 +144,7 @@ export const CANDIDATS = [
     site: 'https://francoisruffin.fr/',
     programme: 'https://francoisruffin.fr/',
     sourceLabel: 'francoisruffin.fr',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -146,6 +155,7 @@ export const CANDIDATS = [
     site: 'https://bc2027.fr/',
     programme: 'https://bc2027.fr/',
     sourceLabel: 'Bernard Cazeneuve 2027 (bc2027.fr)',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -156,6 +166,7 @@ export const CANDIDATS = [
     site: 'https://lafrancehumaineetforte.fr/',
     programme: 'https://lafrancehumaineetforte.fr/',
     sourceLabel: 'La France humaine et forte (lafrancehumaineetforte.fr)',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -166,6 +177,7 @@ export const CANDIDATS = [
     site: 'https://www.generationecologie.fr/',
     programme: 'https://www.generationecologie.fr/',
     sourceLabel: 'generationecologie.fr',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -176,6 +188,7 @@ export const CANDIDATS = [
     site: 'https://www.lutte-ouvriere.org/',
     programme: 'https://www.lutte-ouvriere.org/',
     sourceLabel: 'lutte-ouvriere.fr',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -186,6 +199,7 @@ export const CANDIDATS = [
     site: 'https://www.debout-la-france.fr/',
     programme: 'https://www.debout-la-france.fr/',
     sourceLabel: 'debout-la-france.fr',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -196,6 +210,7 @@ export const CANDIDATS = [
     site: 'https://les-patriotes.com/',
     programme: 'https://les-patriotes.com/',
     sourceLabel: 'les-patriotes.com',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -206,6 +221,7 @@ export const CANDIDATS = [
     site: 'https://www.upr.fr/',
     programme: 'https://www.upr.fr/',
     sourceLabel: 'upr.fr',
+    programmeDisponible: false,
     statut: 'declare',
   },
   {
@@ -216,6 +232,7 @@ export const CANDIDATS = [
     site: 'https://marinetondelier.fr/',
     programme: 'https://marinetondelier.fr/',
     sourceLabel: 'marinetondelier.fr',
+    programmeDisponible: false,
     statut: 'conditionnelle',
   },
 ]

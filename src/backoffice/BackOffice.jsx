@@ -1,15 +1,16 @@
 import React from 'react'
 import { STATUTS } from '../data/programmes.mjs'
 import {
-  chargerDonnees, sauvegarderDonnees, reinitialiserDonnees, exporterJSON, importerJSON,
+  chargerDonneesAdministration, sauvegarderDonnees, reinitialiserDonnees, exporterJSON, importerJSON,
   memoriserSession, sessionEnCours, oublieSession,
 } from './store.mjs'
 import {
   apiDisponible, connexionAdmin, deconnexionAdmin, chargerComptes, creerCompte, supprimerCompteApi,
   changerMotDePasse,
 } from '../api/client.mjs'
+import { estCandidatAffichable } from '../candidatsVisibles.mjs'
 
-const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', sourceLabel: '' }
+const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', sourceLabel: '', statut: 'declare', programmeDisponible: false }
 const THEME_VIDE = { label: '', emoji: '📌' }
 const INFO_VIDE = { titre: '', url: '' }
 
@@ -44,7 +45,7 @@ export default function BackOffice({ onFermer }) {
   }, [session?.jeton])
 
   React.useEffect(() => {
-    chargerDonnees().then(setDonnees).catch(() => setDonnees(null))
+    chargerDonneesAdministration().then(setDonnees).catch(() => setDonnees(null))
     apiDisponible().then(setApiHs.bind(null, false)).catch(() => setApiHs(true))
   }, [])
 
@@ -122,6 +123,9 @@ export default function BackOffice({ onFermer }) {
   function ajouterCandidat() { setCandidatEdite({ ...CANDIDAT_VIDE }) }
   function enregistrerCandidat() {
     if (!candidatEdite.id || !candidatEdite.nom) return flash('⚠️ id et nom obligatoires')
+    if (candidatEdite.programmeDisponible && !candidatEdite.programme?.trim()) {
+      return flash('⚠️ URL du programme obligatoire lorsqu’il est disponible')
+    }
     const existant = donnees.candidats.find((c) => c.id === candidatEdite.id)
     const candidats = existant
       ? donnees.candidats.map((c) => (c.id === candidatEdite.id ? candidatEdite : c))
@@ -267,6 +271,7 @@ export default function BackOffice({ onFermer }) {
       {/* ── Candidats ── */}
       {onglet === 'candidats' && (
         <div className="bo-contenu">
+          <p className="bo-note">Seuls les candidats avec le statut « Candidature officielle », le programme disponible et une URL de programme sont publiés. Vérifiez le statut sur le <a href="https://www.conseil-constitutionnel.fr/" target="_blank" rel="noreferrer">site du Conseil constitutionnel ↗</a>.</p>
           <button className="btn-principal" onClick={ajouterCandidat}>+ Ajouter un candidat</button>
           {candidatEdite && (
             <div className="bo-formulaire">
@@ -292,6 +297,14 @@ export default function BackOffice({ onFermer }) {
                   ))}
                 </select>
               </label>
+              <label className="bo-case">
+                <input
+                  type="checkbox"
+                  checked={candidatEdite.programmeDisponible === true}
+                  onChange={(e) => setCandidatEdite({ ...candidatEdite, programmeDisponible: e.target.checked })}
+                />
+                Programme 2027 disponible
+              </label>
               <div className="bo-actions">
                 <button className="btn-principal" onClick={enregistrerCandidat}>Enregistrer</button>
                 <button className="btn-principal" onClick={() => setCandidatEdite(null)}>Annuler</button>
@@ -299,11 +312,12 @@ export default function BackOffice({ onFermer }) {
             </div>
           )}
           <table className="bo-table">
-            <thead><tr><th>id</th><th>Nom</th><th>Parti</th><th>Légende</th><th>Actions</th></tr></thead>
+            <thead><tr><th>id</th><th>Nom</th><th>Parti</th><th>Publication</th><th>Légende</th><th>Actions</th></tr></thead>
             <tbody>
               {donnees.candidats.map((c) => (
                 <tr key={c.id}>
                   <td>{c.id}</td><td>{c.nom}</td><td>{c.parti}</td>
+                  <td>{estCandidatAffichable(c) ? '✅ Publié' : '— Masqué'}<br /><small>{STATUTS[c.statut]?.label ?? c.statut} · programme {c.programmeDisponible === true ? 'disponible' : 'indisponible'}</small></td>
                   <td>
                     <button className="bo-mini" onClick={() => setLegendeEditee({ id: c.id, texte: donnees.legendes[c.id] || '' })}>
                       {donnees.legendes[c.id] ? '✏️ Modifier' : '➕ Définir'}

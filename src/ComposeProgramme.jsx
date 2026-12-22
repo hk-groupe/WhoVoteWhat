@@ -3,6 +3,8 @@ import { BadgeStatut } from './Badges.jsx'
 import LegendeLabels from './LegendeLabels.jsx'
 import { PROPOSITIONS_PROGRAMMES, SOURCES_PROGRAMMES } from './data/propositions-programmes.mjs'
 import { couleurScore } from './couleurScore.mjs'
+import { filtrerPropositionsProgrammes } from './candidatsVisibles.mjs'
+import CandidatsVides from './CandidatsVides.jsx'
 
 // « Compose ton programme » :
 // 1. L'intégralité des propositions extraites directement des programmes officiels
@@ -20,7 +22,8 @@ export default function ComposeProgramme({ donnees, onRetour }) {
   // Propositions anonymes : aucune mention de candidat dans la liste.
   // Chaque entrée garde son intitulé exact (celui du programme d'origine),
   // son thème et son lien source — mais la liste ne révèle pas qui la propose.
-  const propositions = Object.entries(PROPOSITIONS_PROGRAMMES).flatMap(([cid, props]) =>
+  const propositionsVisibles = filtrerPropositionsProgrammes(PROPOSITIONS_PROGRAMMES, candidats)
+  const propositions = Object.entries(propositionsVisibles).flatMap(([cid, props]) =>
     props.map((p, i) => ({
       id: `${cid}-${i}`,
       origine: cid,
@@ -32,8 +35,7 @@ export default function ComposeProgramme({ donnees, onRetour }) {
 
   const parCandidat = (cid) => propositions.filter((p) => p.origine === cid)
 
-  const candidatsAvecProgramme = Object.keys(PROPOSITIONS_PROGRAMMES)
-  const tailles = candidatsAvecProgramme.map((cid) => parCandidat(cid).length)
+  const tailles = candidats.map((c) => parCandidat(c.id).length).filter((taille) => taille > 0)
   const budget = tailles.length
     ? Math.max(5, Math.round(tailles.reduce((a, b) => a + b, 0) / tailles.length))
     : 20
@@ -41,6 +43,27 @@ export default function ComposeProgramme({ donnees, onRetour }) {
   const [choisies, setChoisies] = React.useState([])
   const [ecran, setEcran] = React.useState('selection')
   const [filtre, setFiltre] = React.useState('tous')
+
+  if (candidats.length === 0) {
+    return (
+      <section className="compose-programme">
+        <CandidatsVides />
+        <button className="retour" onClick={onRetour}>← Retour à l'accueil</button>
+      </section>
+    )
+  }
+
+  if (propositions.length === 0) {
+    return (
+      <section className="compose-programme">
+        <div className="bloc" role="status">
+          <h2>✍️ Composition bientôt disponible</h2>
+          <p>Les propositions des programmes éligibles ne sont pas encore extractibles. Cette fonctionnalité sera activée dès que leur extraction sera vérifiée.</p>
+          <button className="retour" onClick={onRetour}>← Retour à l'accueil</button>
+        </div>
+      </section>
+    )
+  }
 
   const themesDisponibles = ['tous', ...Object.keys(themes), 'autres']
     .filter((th, i, arr) => arr.indexOf(th) === i)
@@ -82,8 +105,8 @@ export default function ComposeProgramme({ donnees, onRetour }) {
           <div className="bloc">
             <h2>✍️ Compose ton programme</h2>
             <p>
-              Voici <strong>l'intégralité des propositions extraites des programmes officiels 2027</strong>{' '}
-              des candidats, avec les intitulés exacts tels qu'ils figurent dans chaque programme.
+              Voici <strong>les propositions extraites des programmes officiels 2027</strong>{' '}
+              des candidatures officielles éligibles, avec les intitulés exacts tels qu'ils figurent dans chaque programme.
               Composez votre propre programme en choisissant vos mesures, puis comparez-le
               aux programmes des candidats. Chaque proposition renvoie directement à sa source dans le programme.
             </p>
@@ -222,10 +245,9 @@ export default function ComposeProgramme({ donnees, onRetour }) {
           ))}
           {comparatif().some((r) => !r.aProgramme) && (
             <p className="avertissement-programme" role="note">
-              ℹ️ Seuls les candidats dont le <strong>programme 2027 est publié et extractible en ligne</strong> sont
-              affichés dans ce comparatif. Les autres candidats ne figurent pas ici car leur programme n'est pas encore
-              publié au format consultable : la comparaison serait incomplète ou injuste. Ils apparaîtront
-              automatiquement dès publication.
+              ℹ️ Seules les <strong>candidatures officielles disposant d'un programme 2027 disponible</strong> sont
+              comparables, et uniquement lorsque leurs propositions ont pu être extraites et vérifiées. Les autres
+              dossiers restent exclus de ce comparatif.
             </p>
           )}
           <div className="compose-actions">
