@@ -35,6 +35,18 @@ export const reinitialiserContenu = (jeton) =>
     headers: { Authorization: `Bearer ${jeton}` },
   })
 
+export const chargerPositionsAVerifier = (jeton) =>
+  requete('/api/admin/positions-a-verifier', {
+    headers: { Authorization: `Bearer ${jeton}` },
+  })
+
+export const deciderPositionAVerifier = (jeton, id, decision, position) =>
+  requete(`/api/admin/positions-a-verifier/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${jeton}` },
+    body: JSON.stringify({ decision, position }),
+  })
+
 export const connexionAdmin = (identifiant, motDePasse) =>
   requete('/api/admin/connexion', {
     method: 'POST',

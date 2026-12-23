@@ -212,9 +212,9 @@ export default function App() {
             <p>Découvrez les sections du site pour mieux comprendre les programmes et les votes de vos élus :</p>
             <ul className="points">
               <li>🎯 <strong>Le quiz</strong> — configurez et lancez votre quiz pour trouver le candidat qui vous ressemble</li>
-              <li>✍️ <strong>Compose ton programme</strong> — piochez parmi toutes les propositions des programmes 2027, puis comparez votre programme à celui des candidats : points communs et divergences</li>
+              <li>✍️ <strong>Compose ton programme</strong> — piochez parmi les propositions des programmes 2027 publiés, puis comparez votre programme à celui des candidats : points communs et divergences</li>
               <li>🗳️ <strong>Que votent-ils ?</strong> — le récap des votes : qui a voté quoi à l'Assemblée</li>
-              <li>👥 <strong>Les candidats</strong> — la liste des candidats déclarés avec le résumé de leur programme</li>
+              <li>👥 <strong>Les candidats</strong> — les candidats ayant publié leur programme 2027, en attendant la liste officielle</li>
               <li>📅 <strong>Le calendrier</strong> — toutes les élections à venir, en France et en Europe</li>
               <li>🔍 <strong>Notre transparence</strong> — comment ce site fonctionne, sources et méthode</li>
             </ul>
@@ -231,7 +231,7 @@ export default function App() {
         <section className="accueil">
           <div className="bloc">
             <h2>Ce sont vos idées qui comptent 🎯</h2>
-            <p>Répondez à des questions sur les vraies propositions des candidats à la présidentielle 2027. Chaque position est issue des <strong>sites officiels</strong> des candidats et de leurs programmes publiés.</p>
+            <p>Répondez à des questions sur les propositions des candidats ayant publié leur programme à la présidentielle 2027. Chaque position est issue du <strong>programme 2027 publié</strong> du candidat.</p>
             <ul className="points">
               <li>✅ 100 % sourcé : programmes officiels uniquement</li>
               <li>🎲 À chaque quiz : des questions différentes, tirées au hasard</li>
@@ -288,7 +288,8 @@ export default function App() {
             <h3>📚 Comment les sources sont obtenues</h3>
             <p>Toutes les positions proviennent <strong>exclusivement de sources officielles</strong> :</p>
             <ul className="points">
-              <li>📄 Les programmes et sites de campagne officiels des candidats</li>
+              <li>🏛️ Le suivi de la future liste officielle des candidatures sur le <a href="https://www.conseil-constitutionnel.fr/" target="_blank" rel="noreferrer">site du Conseil constitutionnel ↗</a></li>
+              <li>📄 Les programmes 2027 publiés sur les sites de campagne officiels des candidats représentés</li>
               <li>🏛️ Les professions de foi publiées par le <a href="https://programme-candidats.interieur.gouv.fr/" target="_blank" rel="noreferrer">ministère de l'Intérieur ↗</a></li>
               <li>🗳️ Les analyses officielles des scrutins publics de l'Assemblée nationale — <a href="https://www.assemblee-nationale.fr/dyn/17/scrutins" target="_blank" rel="noreferrer">assemblee-nationale.fr/dyn/17/scrutins ↗</a> — pour la rubrique « Récap des votes »</li>
               <li>📖 Des fiches institutionnelles pour les liens « En savoir plus » — liste complète ci-dessous :</li>
@@ -301,7 +302,7 @@ export default function App() {
               ))}
             </ul>
             <p>La position de chaque candidat est accompagnée de la <strong>citation exacte de son programme</strong> — vous la retrouvez dans les résultats, question par question. Lorsqu'un candidat n'a pas pris position ou s'est exprimé avec nuance, il est classé « nuancé » plutôt que d'interpréter son silence.</p>
-            <p><strong>Candidats sans programme 2027 publié :</strong> pour les candidats qui n'ont pas encore publié leur programme de campagne 2027, les positions reposent sur <strong>leur ancien programme (principalement 2022) ou leurs prises de position publiques</strong> (discours, interviews, votes à l'Assemblée). C'est indiqué par un bandeau « ⚠️ » sur chaque fiche, la mention « ancien programme » ou « prise de position publique » à côté de chaque position, et le lien vers la source documentaire correspondante. Ces positions seront remplacées par le programme officiel dès sa publication.</p>
+            <p><strong>Règle éditoriale :</strong> les candidats sans programme 2027 publié ne sont pas intégrés au site. En attendant la liste officielle du Conseil constitutionnel, les candidats déclarés ayant publié leur programme sont présentés ; leur statut officiel sera mis à jour après publication de cette liste.</p>
           </div>
 
           <div className="bloc">
@@ -318,9 +319,7 @@ export default function App() {
                       <li key={c.id} className="position-item">
                         <span className="dot" style={{ background: c.couleur, display: 'inline-block', width: 12, height: 12, margin: '0 6px 0 0', verticalAlign: 'middle' }}></span>
                         <strong>{c.nom}</strong> — {p.position === 1 ? '✅ Pour' : p.position === -1 ? '❌ Contre' : '➖ Nuancé'}
-                        {p.base === 'ancien_programme' && <span className="src-label"> · ancien programme</span>}
-                        {p.base === 'prise_de_parole' && <span className="src-label"> · prise de position publique</span>}
-                        <em className="source">— <a href={(p.base && (donnees.sourcesBase ?? {})[c.id]) ? donnees.sourcesBase[c.id].url : c.programme} target="_blank" rel="noreferrer">{p.source}</a> <span className="src-label">(source : {p.base && (donnees.sourcesBase ?? {})[c.id] ? donnees.sourcesBase[c.id].label : c.sourceLabel || c.parti})</span></em>
+                        <em className="source">— <a href={p.url || c.programme} target="_blank" rel="noreferrer">{p.source}</a> <span className="src-label">(source : {c.sourceLabel || c.parti})</span></em>
                       </li>
                     )
                   })}
@@ -394,29 +393,21 @@ export default function App() {
 
       {ecran === 'resultat' && (() => {
         const scores = calculerScores()
-        const gagnant = scores[0]
-        const sourcesBase = donnees.sourcesBase ?? {}
-        const categorie = (c) => {
-          if (c.statut === 'officiel') return sourcesBase[c.id] ? 'officiel-programme-non-publie' : 'officiel-programme-publie'
-          if (c.statut === 'declare' || c.statut === 'conditionnelle') return 'declare-non-officiel'
-          return 'autres'
+        if (scores.length === 0) {
+          return (
+            <section className="resultat">
+              <div className="bloc" role="status">
+                <h2>📭 Aucun programme à comparer</h2>
+                <p>Aucun programme 2027 n'est encore intégré au site.</p>
+              </div>
+              <button className="btn-principal" onClick={recommencer}>🔄 Retour au quiz</button>
+            </section>
+          )
         }
-        const CATEGORIES = [
-          { id: 'officiel-programme-publie', titre: 'Candidats officiellement déclarés · programme diffusé' },
-          { id: 'officiel-programme-non-publie', titre: 'Candidats officiellement déclarés · programme non diffusé' },
-          { id: 'declare-non-officiel', titre: 'Candidats déclarés mais pas encore officiels · programme diffusé ou non' },
-          { id: 'autres', titre: 'Les autres candidats' },
-        ]
+        const gagnant = scores[0]
         const rangGlobal = new Map(scores.map((s, i) => [s.candidat.id, i + 1]))
         return (
           <section className="resultat">
-            {(donnees.sourcesBase ?? {})[gagnant.candidat.id] && (
-              <p className="avertissement-programme" role="note">
-                ⚠️ {gagnant.candidat.nom} n'a pas encore publié son programme de campagne 2027. Les positions
-                utilisées ici sont basées sur <strong>son ancien programme ou ses prises de position publiques</strong> :
-                <a href={donnees.sourcesBase[gagnant.candidat.id].url} target="_blank" rel="noreferrer"> {donnees.sourcesBase[gagnant.candidat.id].label} ↗</a>. Elles seront remplacées par son programme officiel dès sa publication.
-              </p>
-            )}
             <div className="carte-gagnant" style={{ background: gagnant.candidat.couleur }}>
               <span className="medaille">🏆</span>
               <h2>Le programme le plus proche de vos idées :</h2>
@@ -424,35 +415,23 @@ export default function App() {
               <p className="candidat-informel-gagnant">{gagnant.candidat.nom}</p>
               <p className="score-gagnant">{gagnant.score} % de compatibilité</p>
               <p className="resume">{legendes[gagnant.candidat.id]}</p>
-              {gagnant.candidat.statut === 'conditionnelle' && (
-                <p className="resume">❓ Candidature conditionnelle : la participation de ce candidat à l'élection n'est pas encore confirmée.</p>
-              )}
             </div>
             <h3>📊 Tous vos scores</h3>
             <LegendeLabels />
-            {CATEGORIES.map((cat) => {
-              const scoresCat = scores.filter((s) => categorie(s.candidat) === cat.id)
-              if (scoresCat.length === 0) return null
-              return (
-                <div key={cat.id} className="categorie-classement">
-                  <h4>{cat.titre}</h4>
-                  <div className="classement">
-                    {scoresCat.map((s) => (
-                      <div key={s.candidat.id} className="ligne-score">
-                        <span className="rang">#{rangGlobal.get(s.candidat.id)}</span>
-                        <span className="nom"><NomInformel candidat={s.candidat} /></span>
-                        <span className="badges-ligne">
-                          <BadgeStatut statut={s.candidat.statut} />
-                          <BadgeProgramme publie={!sourcesBase[s.candidat.id]} nom={s.candidat.nom} />
-                        </span>
-                        <div className="jauge"><div style={{ width: `${s.score}%`, background: couleurScore(s.score) }}></div></div>
-                        <span className="pct">{s.score}%</span>
-                      </div>
-                    ))}
-                  </div>
+            <div className="classement">
+              {scores.map((s) => (
+                <div key={s.candidat.id} className="ligne-score">
+                  <span className="rang">#{rangGlobal.get(s.candidat.id)}</span>
+                  <span className="nom"><NomInformel candidat={s.candidat} /></span>
+                  <span className="badges-ligne">
+                    <BadgeStatut statut={s.candidat.statut} />
+                    <BadgeProgramme nom={s.candidat.nom} />
+                  </span>
+                  <div className="jauge"><div style={{ width: `${s.score}%`, background: couleurScore(s.score) }}></div></div>
+                  <span className="pct">{s.score}%</span>
                 </div>
-              )
-            })}
+              ))}
+            </div>
             <details className="explications">
               <summary>🔍 Voir les accords / désaccords par candidat</summary>
               {scores.map((s) => (
@@ -461,25 +440,17 @@ export default function App() {
                     <NomInformel candidat={s.candidat} /> · {s.nbAccords} accords
                     <span className="badges-ligne">
                       <BadgeStatut statut={s.candidat.statut} />
-                      <BadgeProgramme publie={!sourcesBase[s.candidat.id]} nom={s.candidat.nom} />
+                      <BadgeProgramme nom={s.candidat.nom} />
                     </span>
                   </h4>
-                  {(donnees.sourcesBase ?? {})[s.candidat.id] && (
-                    <p className="avertissement-programme" role="note">
-                      ⚠️ Programme 2027 non publié : positions basées sur l'ancien programme ou des prises de position publiques — <a href={donnees.sourcesBase[s.candidat.id].url} target="_blank" rel="noreferrer">{donnees.sourcesBase[s.candidat.id].label} ↗</a>
-                    </p>
-                  )}
                   <ul>
                     {questions.filter(q => reponses[q.id] !== undefined && reponses[q.id] !== 0 && q.positions[s.candidat.id] && q.positions[s.candidat.id].position !== 0).map(q => {
                       const p = q.positions[s.candidat.id]
                       const accord = p.position === reponses[q.id]
-                      const lienSource = (donnees.sourcesBase ?? {})[s.candidat.id] && p.base
-                        ? donnees.sourcesBase[s.candidat.id].url
-                        : s.candidat.programme
                       return (
                         <li key={q.id} className={accord ? 'accord' : 'desaccord'}>
                           <span>{accord ? '✅' : '❌'}</span> {q.texte}
-                          <em className="source">— Position : {p.source}{p.base === 'ancien_programme' ? ' (ancien programme)' : p.base === 'prise_de_parole' ? ' (prise de position publique)' : ''} · <a href={lienSource} target="_blank" rel="noreferrer">Source : {p.base && (donnees.sourcesBase ?? {})[s.candidat.id] ? donnees.sourcesBase[s.candidat.id].label : s.candidat.sourceLabel || s.candidat.nom} ↗</a></em>
+                          <em className="source">— Position : {p.source} · <a href={p.url || s.candidat.programme} target="_blank" rel="noreferrer">Source : {s.candidat.sourceLabel || s.candidat.nom} ↗</a></em>
                         </li>
                       )
                     })}

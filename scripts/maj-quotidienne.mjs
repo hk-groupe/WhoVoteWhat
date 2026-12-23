@@ -4,17 +4,19 @@
 // Ce que le script met à jour automatiquement :
 //   1. Scrutins de l'Assemblée nationale (open data) → server/data/
 //   2. Propositions extraites des programmes officiels → src/data/propositions-programmes.mjs
-//   3. Vérification des URLs des programmes des candidats (404 / redirections)
-//   4. Contrôle de cohérence : nouveaux candidats du code absents du contenu persisté
+//   3. Veille du Conseil constitutionnel et statuts officiels sur correspondance exacte
+//   4. Brouillons de positions du quiz avec citation et source → validation humaine
+//   5. Vérification des URLs des programmes des candidats (404 / redirections)
+//   6. Contrôle de cohérence : nouveaux candidats du code absents du contenu persisté
 //
-// Ce qui reste éditorial (pas d'API publique fiable) :
-//   - statuts des candidatures (déclaré / officiel / conditionnel)
-//   - positions sur les questions du quiz, prises de parole
-//   → le script les SIGNALE dans le rapport, un humain les met à jour via le back-office.
+// Ce qui reste éditorial :
+//   - statuts déclarés / conditionnels / potentiels
+//   - validation ou rejet des positions devinées dans le back-office
+//   → les positions déjà validées ne sont jamais écrasées par le script.
 //
 // Sortie : exit 0 si tout est OK, exit 1 si au moins une étape échoue
 // (cron enverra le rapport par e-mail si configuré).
-// Option --commit : commite les fichiers régénérés s'ils ont changé (pour déployer via git pull).
+// Option --commit : commite uniquement les propositions régénérées, si la commande réussit.
 
 import { writeFile, readFile, access } from 'node:fs/promises'
 import path from 'node:path'
@@ -28,6 +30,8 @@ const rapport = {
   date: jour,
   scrutins: null,
   propositions: null,
+  candidatures: null,
+  positionsQuiz: null,
   urlsProgrammes: [],
   candidatsAbsentsDuContenu: [],
   erreurs: [],
@@ -67,18 +71,70 @@ try {
   console.error('❌ Propositions :', e.message)
 }
 
-// —— 3. Vérification des URLs des programmes des candidats ——
+section('Candidatures — Conseil constitutionnel')
+try {
+  const { mettreAJourCandidatures } = await import(pathToFileURL(path.join(RACINE, 'scripts/maj-candidatures.mjs')).href)
+  const r = await mettreAJourCandidatures({ racine: RACINE })
+  rapport.candidatures = {
+    statut: r.statut,
+    listeUrl: r.listeUrl,
+    nomsOfficiels: r.nomsOfficiels,
+    changements: r.changements,
+    nonDetectes: r.nonDetectes,
+    nomsSansDossier: r.nomsSansDossier,
+    raisons: r.raisons,
+    erreurs: r.erreurs,
+  }
+  if (r.statut === 'ok') {
+    console.log(`✅ Liste officielle détectée : ${r.nomsOfficiels.length} nom(s), ${r.changements.length} statut(s) mis à jour`)
+  } else if (r.statut === 'en_attente') {
+    console.log('ℹ️ Aucune liste officielle 2027 détectée — statuts inchangés')
+  } else {
+    echec = true
+    rapport.erreurs.push(`candidatures: ${r.erreurs.join(' | ')}`)
+    console.error('❌ Veille du Conseil constitutionnel incomplète')
+  }
+} catch (e) {
+  rapport.candidatures = { statut: 'erreur', message: e.message }
+  rapport.erreurs.push(`candidatures: ${e.message}`)
+  echec = true
+  console.error('❌ Candidatures :', e.message)
+}
+
+section('Positions du quiz — brouillons à vérifier')
+try {
+  const { genererBrouillonsPositionsQuiz } = await import(pathToFileURL(path.join(RACINE, 'scripts/generer-positions-quiz.mjs')).href)
+  const r = await genererBrouillonsPositionsQuiz({ racine: RACINE })
+  rapport.positionsQuiz = {
+    statut: r.statut,
+    moteur: r.moteur,
+    nbBrouillons: r.nbBrouillons,
+    nbChangementsProposes: r.nbChangementsProposes,
+    parCandidat: r.parCandidat,
+    sources: r.sources,
+    erreurs: r.erreurs,
+    positionsValideesModifiees: r.positionsValideesModifiees,
+  }
+  if (r.statut === 'erreur' || r.statut === 'partiel') {
+    echec = true
+    rapport.erreurs.push(`positions: ${r.erreurs.map((erreur) => erreur.message).join(' | ')}`)
+  }
+  console.log(`🧪 ${r.nbBrouillons} brouillon(s) généré(s), dont ${r.nbChangementsProposes} changement(s) proposé(s)`)
+  console.log('ℹ️ Aucune position validée modifiée — validation humaine requise dans le back-office')
+} catch (e) {
+  rapport.positionsQuiz = { statut: 'erreur', message: e.message }
+  rapport.erreurs.push(`positions: ${e.message}`)
+  echec = true
+  console.error('❌ Positions du quiz :', e.message)
+}
+
+// —— 5. Vérification des URLs des programmes des candidats ——
 section('Vérification des URLs des programmes')
 try {
   const { CANDIDATS } = await import(pathToFileURL(path.join(RACINE, 'src/data/programmes.mjs')).href)
-  const { SOURCES_BASE } = await import(pathToFileURL(path.join(RACINE, 'src/data/positions-complements.mjs')).href)
-  // Une même URL n'est vérifiée qu'une fois (programme et source base
-  // pointent souvent vers le même site pour les candidats sans programme 2027)
   const urls = new Map()
   for (const c of CANDIDATS) {
-    for (const u of [c.programme, SOURCES_BASE[c.id]?.url]) {
-      if (u && !urls.has(u)) urls.set(u, c.nom)
-    }
+    if (c.programme && !urls.has(c.programme)) urls.set(c.programme, c.nom)
   }
   for (const [url, label] of urls) {
     try {
@@ -117,7 +173,7 @@ try {
   console.error('❌ Vérification des URLs :', e.message)
 }
 
-// —— 4. Cohérence : candidats du code absents du contenu persisté ——
+// —— 6. Cohérence : candidats du code absents du contenu persisté ——
 section('Cohérence candidats / contenu')
 try {
   const { CANDIDATS } = await import(pathToFileURL(path.join(RACINE, 'src/data/programmes.mjs')).href)
@@ -145,7 +201,7 @@ try {
   console.error('❌ Cohérence :', e.message)
 }
 
-// —— 5. Écriture du rapport ——
+// —— 7. Écriture du rapport ——
 try {
   const dossierRapports = path.join(RACINE, 'server/data')
   await writeFile(path.join(dossierRapports, 'rapport-maj.json'), JSON.stringify(rapport, null, 2))
@@ -154,21 +210,26 @@ try {
   console.error('⚠️ Impossible d\'écrire le rapport :', e.message)
 }
 
-// —— 6. Option --commit : commiter les fichiers régénérés ——
-if (process.argv.includes('--commit')) {
+// —— 8. Option --commit : commiter uniquement les propositions régénérées ——
+if (process.argv.includes('--commit') && !echec) {
   section('Git (option --commit)')
   try {
-    const modifie = execSync('git status --porcelain', { cwd: RACINE, encoding: 'utf8' })
+    const fichier = 'src/data/propositions-programmes.mjs'
+    const modifie = execSync(`git status --porcelain -- ${fichier}`, { cwd: RACINE, encoding: 'utf8' })
     if (modifie.trim()) {
-      execSync('git add server/data src/data/propositions-programmes.mjs', { cwd: RACINE })
-      execSync(`git commit -m "chore(donnees): mise a jour quotidienne automatique (${jour.slice(0, 10)})"`, { cwd: RACINE })
-      console.log('✅ Changements commités (faire `git push` pour déployer)')
+      execSync(`git add -- ${fichier}`, { cwd: RACINE })
+      execSync(`git commit -m "chore(donnees): mise a jour quotidienne automatique (${jour.slice(0, 10)})" -- ${fichier}`, { cwd: RACINE })
+      console.log('✅ Propositions commitées (faire `git push` pour déployer)')
     } else {
-      console.log('✔️ Rien à commiter')
+      console.log('✔️ Aucune proposition à commiter')
     }
   } catch (e) {
     console.error('⚠️ Git :', e.message)
   }
+}
+
+if (process.argv.includes('--commit') && echec) {
+  console.warn('⚠️ Commit automatique annulé : la mise à jour est en erreur ou partielle')
 }
 
 console.log(`\n${echec ? '❌' : '✅'} Mise à jour ${echec ? 'terminée avec des erreurs' : 'terminée sans erreur'}`)

@@ -3,23 +3,41 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { CANDIDATS, THEMES, QUESTIONS, INFOS, RESULTATS_LEGEND } from '../src/data/programmes.mjs'
-import { fusionnerPositions, SOURCES_BASE } from '../src/data/positions-complements.mjs'
 import { mettreAJourScrutins, lireScrutins } from './scrutins.mjs'
+import { appliquerDecisionBrouillon, ecrireBrouillons, lireBrouillons } from './brouillons-positions.mjs'
 
 const PORT = Number(process.env.PORT || 4000)
-const DOSSIER = path.resolve('server/data')
+const DOSSIER = path.resolve(process.env.DOSSIER_DONNEES || 'server/data')
 const FICHIER_CONTENU = path.join(DOSSIER, 'contenu.json')
+const VERSION_CONTENU = 3
+
+const IDS_CANDIDATS_SANS_PROGRAMME = new Set([
+  'retailleau',
+  'zemmour',
+  'bertrand',
+  'lisnard',
+  'roussel',
+  'ruffin',
+  'cazeneuve',
+  'bouamrane',
+  'batho',
+  'arthaud',
+  'dupontaignan',
+  'philippot',
+  'asselineau',
+  'tondelier',
+])
 
 const CONTENU_DEFAUT = {
+  version: VERSION_CONTENU,
   candidats: CANDIDATS,
   legendes: RESULTATS_LEGEND,
   themes: THEMES,
-  questions: fusionnerPositions(JSON.parse(JSON.stringify(QUESTIONS))),
+  questions: JSON.parse(JSON.stringify(QUESTIONS)),
   infos: INFOS,
-  sourcesBase: SOURCES_BASE,
 }
 
-const QUESTIONS_SOURCE = fusionnerPositions(JSON.parse(JSON.stringify(QUESTIONS)))
+const QUESTIONS_SOURCE = JSON.parse(JSON.stringify(QUESTIONS))
 const QUESTIONS_PAR_ID = new Map(QUESTIONS_SOURCE.map((q) => [q.id, q]))
 
 const CLE_SECRETE = process.env.CLE_SECRETE
@@ -51,38 +69,61 @@ async function chargerEtat() {
   }
 }
 
-// Un contenu persisté avant l'ajout de nouveaux candidats dans le code ne doit pas
-// les masquer : on fusionne les candidats et positions manquants au chargement.
-// Les candidats existants (mêmes ids) ne sont PAS modifiés — les éditions du back-office sont préservées ;
-// seuls les nouveaux sont ajoutés, avec leurs positions issues du code source.
-function harmoniserContenu(contenu) {
+export function harmoniserContenu(contenu) {
   if (!contenu || !Array.isArray(contenu.candidats)) return CONTENU_DEFAUT
-  const idsConnus = new Set(contenu.candidats.map((c) => c.id))
-  const candidatsFusionnes = [...contenu.candidats]
+  const nettoyageInitial = (contenu.version ?? 0) < 2
+  const migrationLePen = (contenu.version ?? 0) < 3
+  const idsSupprimes = new Set(nettoyageInitial ? IDS_CANDIDATS_SANS_PROGRAMME : [])
+  if (nettoyageInitial) {
+    for (const candidat of contenu.candidats) {
+      if (typeof candidat.programme !== 'string' || !candidat.programme.trim()) idsSupprimes.add(candidat.id)
+    }
+  }
+  const candidatsConserves = nettoyageInitial
+    ? contenu.candidats.filter((c) => !idsSupprimes.has(c.id))
+    : contenu.candidats
+  const idsConnus = new Set(candidatsConserves.map((c) => c.id))
+  const sourceLePen = CANDIDATS.find((c) => c.id === 'lepen')
+  const candidatsFusionnes = candidatsConserves.map((c) => {
+    const copie = { ...c }
+    delete copie.programmeDisponible
+    if (migrationLePen && copie.id === 'lepen' && sourceLePen) {
+      copie.programme = sourceLePen.programme
+      copie.sourceLabel = sourceLePen.sourceLabel
+      if (sourceLePen.programmeLabel) copie.programmeLabel = sourceLePen.programmeLabel
+      else delete copie.programmeLabel
+    }
+    return copie
+  })
   for (const c of CANDIDATS) {
     if (!idsConnus.has(c.id)) candidatsFusionnes.push(JSON.parse(JSON.stringify(c)))
   }
   const questions = (contenu.questions ?? []).map((q) => {
+    const entrees = Object.entries(q.positions ?? {})
+    const positions = Object.fromEntries(nettoyageInitial
+      ? entrees.filter(([cid, position]) => !idsSupprimes.has(cid) && !position?.base)
+      : entrees)
     const qSource = QUESTIONS_PAR_ID.get(q.id)
-    if (!qSource) return q
-    const positions = { ...(q.positions ?? {}) }
+    if (!qSource) return { ...q, positions }
     const positionsSource = qSource.positions ?? {}
-    let change = false
     for (const [cid, p] of Object.entries(positionsSource)) {
-      if (positions[cid]) continue
-      positions[cid] = p
-      change = true
+      if (!positions[cid]) positions[cid] = p
     }
-    return change ? { ...q, positions } : q
+    return { ...q, positions }
   })
+  const entreesLegendes = Object.entries({ ...RESULTATS_LEGEND, ...(contenu.legendes ?? {}) })
+  const legendes = Object.fromEntries(nettoyageInitial
+    ? entreesLegendes.filter(([id]) => !idsSupprimes.has(id))
+    : entreesLegendes)
+  const contenuNettoye = Object.fromEntries(Object.entries(contenu).filter(([champ]) => champ !== 'sourcesBase'))
   return {
-    ...contenu,
+    ...contenuNettoye,
+    version: VERSION_CONTENU,
     candidats: candidatsFusionnes,
     questions,
-    legendes: { ...RESULTATS_LEGEND, ...(contenu.legendes ?? {}) },
+    legendes,
     themes: { ...THEMES, ...(contenu.themes ?? {}) },
     infos: { ...INFOS, ...(contenu.infos ?? {}) },
-    sourcesBase: { ...SOURCES_BASE, ...(contenu.sourcesBase ?? {}) },
   }
 }
 
@@ -90,10 +131,24 @@ let etat
 let sauvegardeEnCours = Promise.resolve()
 
 function sauvegarder() {
-  sauvegardeEnCours = sauvegardeEnCours.then(() =>
-    writeFile(FICHIER_CONTENU, JSON.stringify(etat, null, 2)).catch((e) =>
-      console.error('Erreur de sauvegarde :', e.message)))
+  sauvegardeEnCours = sauvegardeEnCours.catch(() => {}).then(() =>
+    writeFile(FICHIER_CONTENU, JSON.stringify(etat, null, 2)).catch((e) => {
+      console.error('Erreur de sauvegarde :', e.message)
+      throw e
+    }))
   return sauvegardeEnCours
+}
+
+async function rechargerContenuDepuisFichier() {
+  try {
+    const stocke = JSON.parse(await readFile(FICHIER_CONTENU, 'utf8'))
+    const versionPrecedente = stocke.contenu?.version
+    etat.contenu = harmoniserContenu(stocke.contenu)
+    if (etat.contenu.version !== versionPrecedente) await sauvegarder()
+  } catch (erreur) {
+    if (erreur.code !== 'ENOENT') console.error('Erreur de rechargement du contenu :', erreur.message)
+  }
+  return etat.contenu
 }
 
 function creerCompteDefaut() {
@@ -102,7 +157,7 @@ function creerCompteDefaut() {
 }
 
 
-async function initialiser() {
+export async function initialiser() {
   await mkdir(DOSSIER, { recursive: true })
   etat = await chargerEtat()
   if (!etat.contenu) etat.contenu = CONTENU_DEFAUT
@@ -159,9 +214,9 @@ function sessionValide(req) {
   return jeton && sessions.has(jeton) ? { jeton, ...sessions.get(jeton) } : null
 }
 
-const CHAMPS_CONTENU = ['candidats', 'legendes', 'themes', 'questions', 'infos', 'sourcesBase']
+const CHAMPS_CONTENU = ['candidats', 'legendes', 'themes', 'questions', 'infos']
 
-async function route(req, res) {
+export async function route(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`)
   const chemin = url.pathname
 
@@ -177,7 +232,7 @@ async function route(req, res) {
   }
 
   if (req.method === 'GET' && chemin === '/api/contenu') {
-    return repondre(res, 200, etat.contenu)
+    return repondre(res, 200, await rechargerContenuDepuisFichier())
   }
 
   if (req.method === 'GET' && chemin === '/api/scrutins') {
@@ -266,6 +321,37 @@ async function route(req, res) {
     if (etat.comptes.length === avant) return repondre(res, 404, { erreur: 'Compte introuvable' })
     await sauvegarder()
     return repondre(res, 200, { ok: true })
+  }
+
+  if (session && req.method === 'GET' && chemin === '/api/admin/positions-a-verifier') {
+    return repondre(res, 200, await lireBrouillons(DOSSIER))
+  }
+
+  if (session && req.method === 'POST' && chemin.startsWith('/api/admin/positions-a-verifier/')) {
+    const id = decodeURIComponent(chemin.slice('/api/admin/positions-a-verifier/'.length))
+    const corps = await lireCorps(req)
+    const donnees = await lireBrouillons(DOSSIER)
+    const index = donnees.brouillons.findIndex((b) => b.id === id)
+    if (index === -1) return repondre(res, 404, { erreur: 'Brouillon introuvable' })
+    if (!['accepter', 'rejeter'].includes(corps.decision)) {
+      return repondre(res, 400, { erreur: 'Décision invalide' })
+    }
+    const brouillon = donnees.brouillons[index]
+    let question = null
+    if (corps.decision === 'accepter') {
+      const resultat = appliquerDecisionBrouillon(etat.contenu, brouillon, {
+        decision: corps.decision,
+        position: corps.position,
+        verificateur: session.identifiant,
+        date: new Date().toISOString(),
+      })
+      etat.contenu = resultat.contenu
+      question = resultat.question
+      await sauvegarder()
+    }
+    donnees.brouillons.splice(index, 1)
+    await ecrireBrouillons(DOSSIER, donnees)
+    return repondre(res, 200, { ok: true, question, brouillons: donnees.brouillons, genereLe: donnees.genereLe })
   }
 
   if (session && (req.method === 'PUT' || req.method === 'POST') && chemin === '/api/admin/contenu') {

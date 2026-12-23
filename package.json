@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "api": "node server/index.mjs",
     "maj-scrutins": "node scripts/maj-scrutins.mjs",
+    "maj-candidatures": "node scripts/maj-candidatures.mjs",
+    "maj-positions-quiz": "node scripts/generer-positions-quiz.mjs",
     "maj-quotidienne": "node scripts/maj-quotidienne.mjs"
   },
   "dependencies": {

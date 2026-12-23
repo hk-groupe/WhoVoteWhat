@@ -82,8 +82,8 @@ export default function ComposeProgramme({ donnees, onRetour }) {
           <div className="bloc">
             <h2>✍️ Compose ton programme</h2>
             <p>
-              Voici <strong>l'intégralité des propositions extraites des programmes officiels 2027</strong>{' '}
-              des candidats, avec les intitulés exacts tels qu'ils figurent dans chaque programme.
+              Voici <strong>les propositions extraites des programmes officiels 2027</strong>{' '}
+              des candidats représentés sur le site, avec les intitulés exacts tels qu'ils figurent dans chaque programme.
               Composez votre propre programme en choisissant vos mesures, puis comparez-le
               aux programmes des candidats. Chaque proposition renvoie directement à sa source dans le programme.
             </p>
@@ -222,10 +222,9 @@ export default function ComposeProgramme({ donnees, onRetour }) {
           ))}
           {comparatif().some((r) => !r.aProgramme) && (
             <p className="avertissement-programme" role="note">
-              ℹ️ Seuls les candidats dont le <strong>programme 2027 est publié et extractible en ligne</strong> sont
-              affichés dans ce comparatif. Les autres candidats ne figurent pas ici car leur programme n'est pas encore
-              publié au format consultable : la comparaison serait incomplète ou injuste. Ils apparaîtront
-              automatiquement dès publication.
+              ℹ️ Seuls les programmes dont les propositions ont pu être <strong>extraites et vérifiées</strong>
+              apparaissent dans ce comparatif. Un candidat publié sans extraction vérifiée reste visible sur sa fiche,
+              mais n'est pas comparé ici.
             </p>
           )}
           <div className="compose-actions">
