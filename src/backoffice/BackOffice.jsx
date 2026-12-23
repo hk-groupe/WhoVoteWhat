@@ -9,7 +9,7 @@ import {
   changerMotDePasse, chargerPositionsAVerifier, deciderPositionAVerifier,
 } from '../api/client.mjs'
 
-const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', sourceLabel: '' }
+const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', programmeLabel: '', sourceLabel: '' }
 const THEME_VIDE = { label: '', emoji: '📌' }
 const INFO_VIDE = { titre: '', url: '' }
 const LABELS_POSITIONS = { '-1': '👎 Contre', 0: '🤷 Nuancé', 1: '👍 Pour' }
@@ -334,7 +334,7 @@ export default function BackOffice({ onFermer }) {
           {candidatEdite && (
             <div className="bo-formulaire">
               <h3>{donnees.candidats.some((c) => c.id === candidatEdite.id) ? 'Modifier' : 'Nouveau'} candidat</h3>
-              {['id', 'nom', 'parti', 'couleur', 'site', 'programme', 'sourceLabel'].map((champ) => (
+              {['id', 'nom', 'parti', 'couleur', 'site', 'programme', 'programmeLabel', 'sourceLabel'].map((champ) => (
                 <label key={champ}>
                   {champ}
                   <input

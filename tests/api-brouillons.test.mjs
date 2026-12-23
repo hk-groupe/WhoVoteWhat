@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -13,7 +13,7 @@ test('le workflow API authentifié valide et rejette les brouillons sans serveur
   try {
     const { initialiser, route } = await import('../server/index.mjs')
     const { ecrireBrouillons } = await import('../server/brouillons-positions.mjs')
-    const { QUESTIONS } = await import('../src/data/programmes.mjs')
+    const { CANDIDATS, QUESTIONS } = await import('../src/data/programmes.mjs')
     await initialiser()
 
     const appel = async (method, url, { jeton, corps } = {}) => {
@@ -92,6 +92,24 @@ test('le workflow API authentifié valide et rejette les brouillons sans serveur
     assert.equal(position.url, 'https://example.fr/a')
     const listeFinale = await appel('GET', '/api/admin/positions-a-verifier', { jeton })
     assert.equal(listeFinale.body.brouillons.length, 0)
+
+    const fichierContenu = path.join(dossier, 'contenu.json')
+    const ancienContenu = JSON.parse(await readFile(fichierContenu, 'utf8'))
+    ancienContenu.contenu.version = 2
+    const ancienLePen = ancienContenu.contenu.candidats.find((c) => c.id === 'lepen')
+    ancienLePen.programme = 'https://rassemblementnational.fr/'
+    ancienLePen.sourceLabel = 'Ancienne source'
+    delete ancienLePen.programmeLabel
+    await writeFile(fichierContenu, JSON.stringify(ancienContenu, null, 2))
+
+    const contenuMigre = await appel('GET', '/api/contenu')
+    const sourceLePen = CANDIDATS.find((c) => c.id === 'lepen')
+    assert.equal(contenuMigre.body.candidats.find((c) => c.id === 'lepen').programme, sourceLePen.programme)
+    assert.equal(contenuMigre.body.questions.find((q) => q.id === question.id).positions.melenchon.position, 1)
+    const contenuPersiste = JSON.parse(await readFile(fichierContenu, 'utf8'))
+    assert.equal(contenuPersiste.contenu.version, 3)
+    assert.equal(contenuPersiste.contenu.candidats.find((c) => c.id === 'lepen').programme, sourceLePen.programme)
+    assert.ok(contenuPersiste.comptes.length > 0)
   } finally {
     delete process.env.DOSSIER_DONNEES
     delete process.env.CLE_SECRETE

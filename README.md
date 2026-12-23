@@ -36,7 +36,7 @@ Les positions sont extraites des sites et programmes officiels des candidats :
 | Raphaël Glucksmann | Place publique | [place-publique.eu](https://www.place-publique.eu/) |
 | Gabriel Attal | Renaissance | [attalpresident.fr](https://attalpresident.fr/) |
 | Édouard Philippe | Horizons | [edouardphilippe.fr](https://www.edouardphilippe.fr/) |
-| Marine Le Pen | Rassemblement National | [rassemblementnational.fr](https://rassemblementnational.fr/) |
+| Marine Le Pen | Rassemblement National | [marinelepen.com — mesures, articles, tracts et lettres 2027](https://marinelepen.com/materiel-de-campagne) |
 
 Les candidats sans programme 2027 publié ne sont pas intégrés au site. Aucun ancien programme ni prise de position publique ne sert de position de repli.
 
@@ -69,7 +69,7 @@ La fraîcheur des données repose sur un mélange **d'automatisation et de trava
 - **Scrutins de l'Assemblée nationale** : chaque nuit, l'open data officielle est téléchargée et agrégée par groupe parlementaire — la section « Récap des votes » se met à jour toute seule.
 - **Propositions des programmes** : les pages des programmes officiels publiés sont re-extraites chaque jour (intitulés exacts, liens directs).
 - **Conseil constitutionnel** : les actualités et décisions officielles sont surveillées. Lorsqu'une liste 2027 est détectée, seuls les statuts des correspondances exactes passent à « officiel » ; sans liste, rien ne change.
-- **Brouillons du quiz** : un moteur de similarité lexicale propose des positions à partir des textes officiels, avec citation, URL et indice de similarité. Ces brouillons ne sont jamais publics ni appliqués automatiquement.
+- **Brouillons du quiz** : un moteur de similarité lexicale propose des positions à partir des textes officiels, avec citation, URL et indice de similarité. Ces brouillons ne sont jamais publics ni appliqués automatiquement. Pour Marine Le Pen, un extracteur dédié lit les articles, tracts et lettres de `marinelepen.com` ; ces extraits alimentent uniquement les brouillons à valider, pas le comparateur de programmes.
 - **Surveillance des sources** : les URLs des programmes et sources de tous les candidats sont vérifiées (site inaccessible, page déplacée) — toute anomalie est signalée dans un rapport quotidien.
 
 ### Éditorial (par des humains)

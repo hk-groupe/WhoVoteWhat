@@ -49,7 +49,7 @@ export default function Candidats({ donnees, onOuvrir }) {
               <p className="synthese-candidat">{legendes[c.id]}</p>
               <p className="source">Synthèse établie à partir du <a href={c.programme} target="_blank" rel="noreferrer">programme officiel — {c.sourceLabel} ↗</a></p>
               <a className="lien-programme" href={c.programme} target="_blank" rel="noreferrer">
-                📄 Lire le programme officiel complet ↗
+                {c.programmeLabel || '📄 Lire le programme officiel complet ↗'}
               </a>
               <a className="lien-programme" href={c.site} target="_blank" rel="noreferrer">
                 🌐 Site officiel du candidat ↗

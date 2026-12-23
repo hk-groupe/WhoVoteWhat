@@ -6,6 +6,7 @@ import { PROPOSITIONS_PROGRAMMES } from '../src/data/propositions-programmes.mjs
 import { ecrireBrouillons } from '../server/brouillons-positions.mjs'
 import { genererBrouillonsPositions, MOTEUR_POSITIONS, tokensSignificatifs } from './lib/moteur-positions-quiz.mjs'
 import { htmlVersTexte } from './lib/texte-officiel.mjs'
+import { extraireLePen } from './lib/lepen.mjs'
 
 const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' }
 
@@ -29,18 +30,29 @@ async function pageSegments(url, fetchImpl, metadonnees = {}) {
 }
 
 async function segmentsCandidat(candidat, fetchImpl) {
+  let avertissementDedie = null
+  if (candidat.id === 'lepen') {
+    try {
+      return { type: 'extracteur-lepen', segments: await extraireLePen({ fetchImpl }) }
+    } catch (erreur) {
+      avertissementDedie = `Extracteur Le Pen : ${erreur.message}`
+    }
+  }
   const propositions = PROPOSITIONS_PROGRAMMES[candidat.id] ?? []
   if (propositions.length > 0) {
     return {
       type: 'propositions-extraites',
+      avertissement: avertissementDedie ?? undefined,
       segments: propositions.map((proposition) => ({ texte: proposition.texte, url: proposition.url || candidat.programme })),
     }
   }
   let erreurProgramme
   try {
-    return { type: 'page-programme', segments: await pageSegments(candidat.programme, fetchImpl) }
+    const resultat = { type: 'page-programme', segments: await pageSegments(candidat.programme, fetchImpl) }
+    if (avertissementDedie) resultat.avertissement = avertissementDedie
+    return resultat
   } catch (erreur) {
-    erreurProgramme = erreur
+    erreurProgramme = avertissementDedie ? new Error(`${avertissementDedie} ; ${erreur.message}`) : erreur
   }
   if (candidat.site && candidat.site !== candidat.programme) {
     try {

@@ -69,10 +69,11 @@ Navigateur ── /api/* ───────────┘         │
 
 | Je veux changer… | Fichier |
 |---|---|
-| Un candidat avec programme publié (nom, parti, couleur, statut, URL programme) | `src/data/programmes.mjs` → `CANDIDATS` ou back-office |
+| Un candidat avec programme publié (nom, parti, couleur, statut, URL programme, libellé facultatif) | `src/data/programmes.mjs` → `CANDIDATS` ou back-office |
 | Une question du quiz ou une position sourcée | `src/data/programmes.mjs` → `QUESTIONS` |
 | Le moteur qui devine les positions à vérifier | `scripts/lib/moteur-positions-quiz.mjs` |
 | La détection de la liste officielle 2027 | `scripts/lib/conseil-constitutionnel.mjs` |
+| L’extracteur des articles et documents Le Pen | `scripts/lib/lepen.mjs` |
 | Les thèmes (labels, emojis) | `src/data/programmes.mjs` → `THEMES` |
 | Les libellés des badges de statut | `src/data/programmes.mjs` → `STATUTS` |
 | Le code couleur des scores | `src/couleurScore.mjs` |
@@ -310,6 +311,14 @@ URL_LISTE_CANDIDATS_2027=https://www.conseil-constitutionnel.fr/... npm run maj-
 - Dans le back-office administrateur, l'onglet **🧪 Positions** permet de filtrer par candidat, similarité et changement proposé.
 - Le validateur vérifie l'extrait et le lien officiel, choisit **pour / nuancé / contre**, puis valide ou rejette. Une acceptation enregistre la position, l'auteur, la date, le moteur et la source ; un rejet ne change aucune donnée du quiz.
 - Les liens directs des positions validées sont utilisés dans les fiches et les résultats.
+
+### Source dédiée Le Pen
+
+- `scripts/lib/lepen.mjs` lit les métadonnées des tracts et lettres de `marinelepen.com/materiel-de-campagne`, puis deux pages d’actualités et huit articles éditoriaux maximum.
+- L’URL publique du candidat pointe vers cette page de mesures et documents, qui répond en HTML lisible. Son libellé personnalisé est modifiable via `programmeLabel` dans le back-office.
+- La migration de contenu **v3** met à jour uniquement `programme`, `sourceLabel` et `programmeLabel` de Le Pen dans un `contenu.json` existant. Elle ne relance pas le nettoyage des candidats et préserve les autres éditions, positions et comptes.
+- Les articles peuvent contenir du contexte ou des chiffres plutôt que des mesures : leurs extraits alimentent **uniquement les brouillons du quiz**, pas `PROPOSITIONS_PROGRAMMES` ni « Compose ton programme ».
+- Les PDF sont liés comme sources à vérifier, mais leur texte binaire n’est pas extrait. Les discours, nominations et liens externes sont exclus.
 
 ### Rapports et limites
 

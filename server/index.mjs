@@ -9,7 +9,7 @@ import { appliquerDecisionBrouillon, ecrireBrouillons, lireBrouillons } from './
 const PORT = Number(process.env.PORT || 4000)
 const DOSSIER = path.resolve(process.env.DOSSIER_DONNEES || 'server/data')
 const FICHIER_CONTENU = path.join(DOSSIER, 'contenu.json')
-const VERSION_CONTENU = 2
+const VERSION_CONTENU = 3
 
 const IDS_CANDIDATS_SANS_PROGRAMME = new Set([
   'retailleau',
@@ -71,7 +71,8 @@ async function chargerEtat() {
 
 export function harmoniserContenu(contenu) {
   if (!contenu || !Array.isArray(contenu.candidats)) return CONTENU_DEFAUT
-  const nettoyageInitial = contenu.version !== VERSION_CONTENU
+  const nettoyageInitial = (contenu.version ?? 0) < 2
+  const migrationLePen = (contenu.version ?? 0) < 3
   const idsSupprimes = new Set(nettoyageInitial ? IDS_CANDIDATS_SANS_PROGRAMME : [])
   if (nettoyageInitial) {
     for (const candidat of contenu.candidats) {
@@ -82,9 +83,16 @@ export function harmoniserContenu(contenu) {
     ? contenu.candidats.filter((c) => !idsSupprimes.has(c.id))
     : contenu.candidats
   const idsConnus = new Set(candidatsConserves.map((c) => c.id))
+  const sourceLePen = CANDIDATS.find((c) => c.id === 'lepen')
   const candidatsFusionnes = candidatsConserves.map((c) => {
     const copie = { ...c }
     delete copie.programmeDisponible
+    if (migrationLePen && copie.id === 'lepen' && sourceLePen) {
+      copie.programme = sourceLePen.programme
+      copie.sourceLabel = sourceLePen.sourceLabel
+      if (sourceLePen.programmeLabel) copie.programmeLabel = sourceLePen.programmeLabel
+      else delete copie.programmeLabel
+    }
     return copie
   })
   for (const c of CANDIDATS) {
@@ -134,7 +142,9 @@ function sauvegarder() {
 async function rechargerContenuDepuisFichier() {
   try {
     const stocke = JSON.parse(await readFile(FICHIER_CONTENU, 'utf8'))
+    const versionPrecedente = stocke.contenu?.version
     etat.contenu = harmoniserContenu(stocke.contenu)
+    if (etat.contenu.version !== versionPrecedente) await sauvegarder()
   } catch (erreur) {
     if (erreur.code !== 'ENOENT') console.error('Erreur de rechargement du contenu :', erreur.message)
   }

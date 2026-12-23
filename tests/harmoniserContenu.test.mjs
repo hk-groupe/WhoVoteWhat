@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { QUESTIONS } from '../src/data/programmes.mjs'
+import { CANDIDATS, QUESTIONS } from '../src/data/programmes.mjs'
 
 process.env.NODE_ENV = 'test'
 process.env.CLE_SECRETE = 'test'
@@ -51,7 +51,7 @@ test('la migration unique nettoie les anciens dossiers sans filtrer les ajouts u
   assert.ok(ids.includes('candidat-custom'))
   assert.ok(!ids.includes('retailleau'))
   assert.ok(!ids.includes('custom-sans-programme'))
-  assert.equal(resultat.version, 2)
+  assert.equal(resultat.version, 3)
   assert.equal(resultat.candidats.find((c) => c.id === 'melenchon').nom, 'Nom édité')
   assert.ok(resultat.candidats.every((c) => c.programmeDisponible === undefined))
   assert.equal(resultat.legendes.retailleau, undefined)
@@ -78,4 +78,33 @@ test('la migration unique nettoie les anciens dossiers sans filtrer les ajouts u
     ],
   })
   assert.ok(apresRepublication.candidats.some((c) => c.id === 'retailleau'))
+})
+
+test('la migration v3 actualise la source Le Pen sans filtrer le contenu v2', () => {
+  const source = CANDIDATS.find((c) => c.id === 'lepen')
+  const resultat = harmoniserContenu({
+    version: 2,
+    candidats: [
+      {
+        id: 'lepen',
+        nom: 'Marine Le Pen',
+        programme: 'https://rassemblementnational.fr/',
+        sourceLabel: 'Ancienne source',
+        couleur: '#123456',
+        statut: 'declare',
+      },
+      { id: 'custom-conserve', nom: 'Candidat personnalisé sans URL' },
+    ],
+    questions: [],
+    legendes: {},
+    themes: {},
+    infos: {},
+  })
+  const lepen = resultat.candidats.find((c) => c.id === 'lepen')
+  assert.equal(resultat.version, 3)
+  assert.equal(lepen.programme, source.programme)
+  assert.equal(lepen.sourceLabel, source.sourceLabel)
+  assert.equal(lepen.programmeLabel, source.programmeLabel)
+  assert.equal(lepen.couleur, '#123456')
+  assert.ok(resultat.candidats.some((c) => c.id === 'custom-conserve'))
 })

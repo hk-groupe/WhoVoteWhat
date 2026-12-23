@@ -74,8 +74,9 @@ export const CANDIDATS = [
     parti: 'Rassemblement National',
     couleur: '#5e60ce',
     site: 'https://marinelepen.com/',
-    programme: 'https://rassemblementnational.fr/',
-    sourceLabel: 'rassemblementnational.fr',
+    programme: 'https://marinelepen.com/materiel-de-campagne',
+    programmeLabel: '📄 Mesures et documents officiels 2027 ↗',
+    sourceLabel: 'marinelepen.com — articles, tracts et lettres de campagne 2027',
     statut: 'declare',
   },
 ]
