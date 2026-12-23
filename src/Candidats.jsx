@@ -65,7 +65,7 @@ export default function Candidats({ donnees, onOuvrir }) {
                         {engagements.map(({ question, position }) => (
                           <li key={question.id} className="position-item">
                             {position.source}
-                            <em className="source">— <a href={c.programme} target="_blank" rel="noreferrer">source : {c.sourceLabel || `programme officiel de ${c.nom}`} ↗</a></em>
+                            <em className="source">— <a href={position.url || c.programme} target="_blank" rel="noreferrer">source : {c.sourceLabel || `programme officiel de ${c.nom}`} ↗</a></em>
                           </li>
                         ))}
                       </ul>

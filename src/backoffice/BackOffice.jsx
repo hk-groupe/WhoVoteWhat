@@ -6,12 +6,13 @@ import {
 } from './store.mjs'
 import {
   apiDisponible, connexionAdmin, deconnexionAdmin, chargerComptes, creerCompte, supprimerCompteApi,
-  changerMotDePasse,
+  changerMotDePasse, chargerPositionsAVerifier, deciderPositionAVerifier,
 } from '../api/client.mjs'
 
 const CANDIDAT_VIDE = { id: '', nom: '', parti: '', couleur: '#7b2ff7', site: '', programme: '', sourceLabel: '' }
 const THEME_VIDE = { label: '', emoji: '📌' }
 const INFO_VIDE = { titre: '', url: '' }
+const LABELS_POSITIONS = { '-1': '👎 Contre', 0: '🤷 Nuancé', 1: '👍 Pour' }
 
 function QuestionVide(donnees) {
   const themeDefaut = Object.keys(donnees.themes)[0] || ''
@@ -30,6 +31,11 @@ export default function BackOffice({ onFermer }) {
   const [onglet, setOnglet] = React.useState('candidats')
   const [message, setMessage] = React.useState('')
   const [apiHs, setApiHs] = React.useState(false)
+  const [brouillons, setBrouillons] = React.useState({ genereLe: null, brouillons: [] })
+  const [positionsChoisies, setPositionsChoisies] = React.useState({})
+  const [filtreCandidatBrouillon, setFiltreCandidatBrouillon] = React.useState('tous')
+  const [similariteMin, setSimilariteMin] = React.useState(0)
+  const [seulementChangements, setSeulementChangements] = React.useState(false)
 
   // Comptes (admin)
   const [comptes, setComptes] = React.useState([])
@@ -41,6 +47,13 @@ export default function BackOffice({ onFermer }) {
   React.useEffect(() => {
     if (!session?.jeton) return
     chargerComptes(session.jeton).then(setComptes).catch(() => setComptes([]))
+  }, [session?.jeton])
+
+  React.useEffect(() => {
+    if (!session?.jeton) return
+    chargerPositionsAVerifier(session.jeton)
+      .then(setBrouillons)
+      .catch(() => setBrouillons({ genereLe: null, brouillons: [] }))
   }, [session?.jeton])
 
   React.useEffect(() => {
@@ -67,6 +80,35 @@ export default function BackOffice({ onFermer }) {
   function flash(texte) {
     setMessage(texte)
     setTimeout(() => setMessage(''), 2500)
+  }
+
+  function rafraichirBrouillons() {
+    if (!session?.jeton) return
+    chargerPositionsAVerifier(session.jeton)
+      .then(setBrouillons)
+      .catch((e) => flash(`❌ ${e.message}`))
+  }
+
+  function deciderBrouillon(brouillon, decision) {
+    if (!session?.jeton) return flash('⚠️ Backend injoignable')
+    const position = positionsChoisies[brouillon.id] ?? brouillon.positionProposee
+    deciderPositionAVerifier(session.jeton, brouillon.id, decision, position)
+      .then((resultat) => {
+        setBrouillons({ genereLe: resultat.genereLe, brouillons: resultat.brouillons })
+        if (resultat.question) {
+          setDonnees((actuelles) => actuelles ? {
+            ...actuelles,
+            questions: actuelles.questions.map((q) => q.id === resultat.question.id ? resultat.question : q),
+          } : actuelles)
+        }
+        setPositionsChoisies((precedentes) => {
+          const suivantes = { ...precedentes }
+          delete suivantes[brouillon.id]
+          return suivantes
+        })
+        flash(decision === 'accepter' ? '✅ Position vérifiée et enregistrée' : '🗑️ Brouillon rejeté')
+      })
+      .catch((e) => flash(`❌ ${e.message}`))
   }
 
   // ── Connexion ──
@@ -244,13 +286,21 @@ export default function BackOffice({ onFermer }) {
       .catch((e) => flash(`❌ ${e.message}`))
   }
 
+  const brouillonsFiltres = brouillons.brouillons.filter((b) =>
+    (filtreCandidatBrouillon === 'tous' || b.candidatId === filtreCandidatBrouillon)
+    && b.similarite >= similariteMin
+    && (!seulementChangements || b.changePropose))
+
   const onglets = [
     { id: 'candidats', label: '🎭 Candidats' },
     { id: 'questions', label: '❓ Questions' },
     { id: 'themes', label: '🗂️ Thèmes' },
     { id: 'infos', label: '🔗 Sources' },
   ]
-  if (estAdmin) onglets.push({ id: 'comptes', label: '👥 Comptes' })
+  if (estAdmin) {
+    onglets.push({ id: 'positions-a-verifier', label: `🧪 Positions (${brouillons.brouillons.length})` })
+    onglets.push({ id: 'comptes', label: '👥 Comptes' })
+  }
 
   return (
     <section className="backoffice">
@@ -421,6 +471,74 @@ export default function BackOffice({ onFermer }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {onglet === 'positions-a-verifier' && (
+        <div className="bo-contenu">
+          <p className="bo-note">
+            Ces positions sont des <strong>brouillons devinés par similarité lexicale</strong>, pas des positions validées.
+            Vérifiez la question, l’extrait et la source officielle avant d’enregistrer. Les positions existantes ne sont modifiées qu’après votre validation.
+          </p>
+          <div className="bo-actions">
+            <label>Candidat
+              <select value={filtreCandidatBrouillon} onChange={(e) => setFiltreCandidatBrouillon(e.target.value)}>
+                <option value="tous">Tous</option>
+                {donnees.candidats.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+              </select>
+            </label>
+            <label>Similarité minimale
+              <select value={similariteMin} onChange={(e) => setSimilariteMin(Number(e.target.value))}>
+                <option value={0}>Toutes</option>
+                <option value={0.3}>30 %</option>
+                <option value={0.5}>50 %</option>
+                <option value={0.7}>70 %</option>
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={seulementChangements} onChange={(e) => setSeulementChangements(e.target.checked)} />
+              Uniquement les changements proposés
+            </label>
+            <button className="bo-mini" onClick={rafraichirBrouillons}>↻ Actualiser</button>
+          </div>
+          <p className="bo-note">
+            {brouillonsFiltres.length} brouillon{brouillonsFiltres.length > 1 ? 's' : ''} affiché{brouillonsFiltres.length > 1 ? 's' : ''}
+            {brouillons.genereLe ? ` · génération du ${new Date(brouillons.genereLe).toLocaleString('fr-FR')}` : ''}.
+          </p>
+          {brouillonsFiltres.length === 0 && (
+            <p>{brouillons.brouillons.length === 0
+              ? 'Aucun brouillon pour le moment. Lancez `npm run maj-positions-quiz` puis actualisez.'
+              : 'Aucun brouillon ne correspond aux filtres.'}</p>
+          )}
+          {brouillonsFiltres.map((b) => (
+            <article key={b.id} className="bo-formulaire">
+              <h3>{b.candidatNom} · {donnees.themes[b.theme]?.emoji} {donnees.themes[b.theme]?.label || b.theme}</h3>
+              {b.sourceSecours && (
+                <p className="bo-erreur">⚠️ Source officielle de secours : {b.avertissementSource}. Vérification humaine renforcée requise.</p>
+              )}
+              <p><strong>Question :</strong> {b.question}</p>
+              <p><strong>Extrait proposé :</strong> « {b.citation} »</p>
+              <p><a href={b.url} target="_blank" rel="noreferrer">Vérifier la source officielle ↗</a></p>
+              <p className="bo-note">
+                Indice de similarité : {Math.round(b.similarite * 100)} % · Position actuelle : {LABELS_POSITIONS[b.positionActuelle] ?? 'Absente'}
+                {b.motsCommuns?.length > 0 ? ` · Mots communs : ${b.motsCommuns.join(', ')}` : ''}
+              </p>
+              <label>Position à enregistrer
+                <select
+                  value={positionsChoisies[b.id] ?? b.positionProposee}
+                  onChange={(e) => setPositionsChoisies((precedentes) => ({ ...precedentes, [b.id]: Number(e.target.value) }))}
+                >
+                  <option value={1}>👍 Pour</option>
+                  <option value={0}>🤷 Nuancé</option>
+                  <option value={-1}>👎 Contre</option>
+                </select>
+              </label>
+              <div className="bo-actions">
+                <button className="btn-principal" onClick={() => deciderBrouillon(b, 'accepter')}>✅ Valider et enregistrer</button>
+                <button className="bo-mini danger" onClick={() => deciderBrouillon(b, 'rejeter')}>❌ Rejeter</button>
+              </div>
+            </article>
+          ))}
         </div>
       )}
 

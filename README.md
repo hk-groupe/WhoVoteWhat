@@ -68,12 +68,14 @@ La fraîcheur des données repose sur un mélange **d'automatisation et de trava
 ### Automatique (chaque jour)
 - **Scrutins de l'Assemblée nationale** : chaque nuit, l'open data officielle est téléchargée et agrégée par groupe parlementaire — la section « Récap des votes » se met à jour toute seule.
 - **Propositions des programmes** : les pages des programmes officiels publiés sont re-extraites chaque jour (intitulés exacts, liens directs).
+- **Conseil constitutionnel** : les actualités et décisions officielles sont surveillées. Lorsqu'une liste 2027 est détectée, seuls les statuts des correspondances exactes passent à « officiel » ; sans liste, rien ne change.
+- **Brouillons du quiz** : un moteur de similarité lexicale propose des positions à partir des textes officiels, avec citation, URL et indice de similarité. Ces brouillons ne sont jamais publics ni appliqués automatiquement.
 - **Surveillance des sources** : les URLs des programmes et sources de tous les candidats sont vérifiées (site inaccessible, page déplacée) — toute anomalie est signalée dans un rapport quotidien.
 
 ### Éditorial (par des humains)
-- **Statuts des candidatures** (déclaré / officiel / conditionnel) : ils sont vérifiés sur les sources institutionnelles et saisis via le back-office.
-- **Ajout des candidats** : uniquement après publication de leur programme 2027, avec une URL de programme obligatoire.
-- **Positions sur les questions du quiz** : chaque position est relue, sourcée et datée par rapport au texte officiel du programme.
+- **Statuts des candidatures** : le statut « officiel » peut être mis à jour sur correspondance exacte avec la liste du Conseil ; les statuts déclaré, conditionnel et potentiel restent vérifiés et saisis via le back-office.
+- **Ajout des candidats** : uniquement après publication de leur programme 2027, avec une URL de programme obligatoire. Un nom détecté sur la liste officielle n'est pas ajouté automatiquement sans dossier de programme.
+- **Positions sur les questions du quiz** : un humain vérifie chaque brouillon dans le back-office, peut corriger le choix pour / nuancé / contre, puis le valide ou le rejette. La validation conserve l'auteur, la date, la citation et le lien de la source.
 
 Un rapport de mise à jour est généré quotidiennement (`server/data/rapport-maj.json`) ; les anomalies détectées (ex. programme déplacé) sont vérifiées avant correction.
 
@@ -90,6 +92,7 @@ Un rapport de mise à jour est généré quotidiennement (`server/data/rapport-m
 
 - **Fenêtre glissante des scrutins** : le site affiche les 20 derniers scrutins et des votes de référence par thème (fenêtre de douze mois), pas l'intégralité de la législature. Les « non-votants » (présidents de séance, absents) ne sont pas comptés dans les jauges.
 - **Simplification assumée** : les scores et synthèses résultent d'un traitement simplifié d'informations publiques — ils ne reflètent pas l'exhaustivité ni la complexité des programmes.
+- **Aide à la détection des positions** : l'indice de similarité n'est pas un pourcentage de certitude. Les négations, chiffres et contextes peuvent tromper le moteur ; les sources de secours et les documents non extractibles sont signalés, et la validation humaine reste obligatoire.
 - **Programmes incomplets** : « Compose ton programme » ne compare que les programmes publiés dont les propositions ont pu être extraites et vérifiées. Un candidat sans extraction vérifiée reste présenté sur sa fiche, mais n'apparaît pas dans ce comparatif.
 - **Datation** : les positions sont datées (octobre 2026) et mises à jour au fil des publications officielles.
 

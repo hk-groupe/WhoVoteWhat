@@ -50,13 +50,17 @@ Navigateur ── /api/* ───────────┘         │
 │       ├── programmes.mjs      # ⭐ candidats avec programme, statuts, questions, positions, thèmes
 │       └── propositions-programmes.mjs # propositions extraites des programmes officiels
 ├── server/
-│   ├── index.mjs               # API (contenu partagé, comptes, sessions)
+│   ├── index.mjs               # API (contenu partagé, comptes, sessions, validation des brouillons)
 │   ├── scrutins.mjs            # consolidation open data Assemblée nationale
-│   └── data/                   # contenu.json, scrutins consolidés, rapports (⚠️ ne pas écraser en déploiement)
+│   ├── brouillons-positions.mjs # stockage et application des décisions humaines
+│   └── data/                   # contenu.json, brouillons, scrutins consolidés, rapports (⚠️ ne pas écraser en déploiement)
 ├── scripts/
 │   ├── maj-quotidienne.mjs     # mise à jour quotidienne complète (cron)
 │   ├── maj-scrutins.mjs        # scrutins seuls
-│   └── extraire-propositions.mjs # extraction des programmes officiels
+│   ├── maj-candidatures.mjs    # veille du Conseil constitutionnel
+│   ├── generer-positions-quiz.mjs # brouillons de positions à valider
+│   ├── extraire-propositions.mjs # extraction des programmes officiels
+│   └── lib/                    # analyse des sources et moteur de similarité
 └── public/
     └── favicon.svg             # urne de vote aux couleurs de la marque
 ```
@@ -67,6 +71,8 @@ Navigateur ── /api/* ───────────┘         │
 |---|---|
 | Un candidat avec programme publié (nom, parti, couleur, statut, URL programme) | `src/data/programmes.mjs` → `CANDIDATS` ou back-office |
 | Une question du quiz ou une position sourcée | `src/data/programmes.mjs` → `QUESTIONS` |
+| Le moteur qui devine les positions à vérifier | `scripts/lib/moteur-positions-quiz.mjs` |
+| La détection de la liste officielle 2027 | `scripts/lib/conseil-constitutionnel.mjs` |
 | Les thèmes (labels, emojis) | `src/data/programmes.mjs` → `THEMES` |
 | Les libellés des badges de statut | `src/data/programmes.mjs` → `STATUTS` |
 | Le code couleur des scores | `src/couleurScore.mjs` |
@@ -97,18 +103,14 @@ Vite proxifie `/api` vers le port 4000 : le front et le back-office fonctionnent
 ### Vérifier l'installation
 
 ```bash
-npm test       # cohérence des données et nettoyage persisté
+npm test       # données, automatisation et validation des brouillons
 npm run lint   # 0 erreur attendu
 npm run build  # génère dist/
 ```
 
 ### ⚠️ Données locales persistées
 
-Le back-office sauvegarde dans `server/data/contenu.json`. **Ce fichier persiste les données d'avant les mises à jour du code** — si des corrections de données (questions, URLs) ne s'affichent pas, réinitialisez :
-
-```bash
-rm server/data/contenu.json   # puis relancer npm run api
-```
+Le back-office sauvegarde dans `server/data/contenu.json` et `server/data/positions-quiz-a-verifier.json`. L'API recharge le contenu persisté lors de sa lecture pour prendre en compte les mises à jour de la commande. **Ne supprimez pas `contenu.json`** : il contient aussi les comptes. Utilisez la réinitialisation du back-office si nécessaire. Les brouillons peuvent être régénérés avec `npm run maj-positions-quiz`.
 
 Les scrutins consolidés (`server/data/scrutins-*.json`, cache) se régénèrent automatiquement.
 
@@ -275,14 +277,50 @@ Sans Node, déployez uniquement `dist/` : le site reste **totalement fonctionnel
 
 `npm run maj-quotidienne` orchestre :
 
-1. **Scrutins** — open data de l'Assemblée nationale → `server/data/`
-2. **Propositions des programmes officiels** — extraction → `src/data/propositions-programmes.mjs`
-3. **Vérification des URLs** des programmes et sources (404, redirections inter-domaines)
-4. **Cohérence** candidats du code vs contenu persisté
+1. **Scrutins** — open data de l'Assemblée nationale → `server/data/`.
+2. **Propositions des programmes officiels** — extraction → `src/data/propositions-programmes.mjs`.
+3. **Conseil constitutionnel** — surveillance des actualités et décisions PDR. Une liste 2027 détectée met à jour uniquement les statuts des correspondances exactes ; aucun candidat n'est ajouté ou rétrogradé automatiquement. Sans liste, le statut est `en_attente` et les données ne changent pas.
+4. **Positions du quiz** — génération de brouillons par similarité lexicale, avec citation, URL, mots communs et indice de similarité. Les positions validées ne sont jamais écrasées.
+5. **Vérification des URLs** des programmes (404, redirections inter-domaines).
+6. **Cohérence** candidats du code vs contenu persisté.
 
-Rapport : `server/data/rapport-maj.json`. Exit code 1 si une étape échoue (cron enverra la sortie par e-mail). Option `--commit` : commite les fichiers régénérés.
+### Commandes séparées
 
-**Ce qui reste éditorial** (pas d'API publique fiable) : statuts des candidatures et positions issues des programmes 2027 publiés — signalés dans le rapport, mis à jour via le back-office. Tout nouveau candidat doit avoir une URL de programme ; les dossiers sans programme ne sont pas ajoutés.
+```bash
+npm run maj-scrutins
+npm run maj-candidatures
+npm run maj-positions-quiz
+```
+
+Pour limiter la génération à certains candidats :
+
+```bash
+CANDIDATS_POSITIONS=lepen,glucksmann npm run maj-positions-quiz
+```
+
+Si la découverte automatique ne trouve pas une page précise, une URL directe peut être configurée, uniquement sur le domaine officiel du Conseil :
+
+```bash
+URL_LISTE_CANDIDATS_2027=https://www.conseil-constitutionnel.fr/... npm run maj-candidatures
+```
+
+### Validation humaine des positions
+
+- Les brouillons sont écrits dans `server/data/positions-quiz-a-verifier.json` et lus directement par l'API, sans redémarrage.
+- Dans le back-office administrateur, l'onglet **🧪 Positions** permet de filtrer par candidat, similarité et changement proposé.
+- Le validateur vérifie l'extrait et le lien officiel, choisit **pour / nuancé / contre**, puis valide ou rejette. Une acceptation enregistre la position, l'auteur, la date, le moteur et la source ; un rejet ne change aucune donnée du quiz.
+- Les liens directs des positions validées sont utilisés dans les fiches et les résultats.
+
+### Rapports et limites
+
+- Rapport global : `server/data/rapport-maj.json`.
+- Veille du Conseil : `server/data/rapport-candidatures.json`.
+- Génération des positions : `server/data/rapport-positions-quiz.json`.
+- L'indice de similarité n'est pas une probabilité de justesse. Négations, nombres et contexte peuvent produire des erreurs : la validation humaine est obligatoire.
+- Si le programme principal est inaccessible, le site officiel de campagne peut servir de source de secours. Les brouillons sont alors marqués `sourceSecours`, le rapport est `partiel` et la commande globale signale une erreur.
+- Les protections anti-robot ne sont pas contournées. Les PDF sans extracteur configuré ne sont pas lus ; il faut alors compléter l'URL ou ajouter un extracteur officiel dédié.
+
+Rapport global : exit code 1 si une étape échoue ou si une source est seulement partiellement exploitable. L'option `--commit` ne commite **uniquement** `src/data/propositions-programmes.mjs`, et seulement si la commande est sans erreur ; elle n'embarque jamais `server/data/` (comptes, contenu édité et brouillons).
 
 ```cron
 0 4 * * * cd /srv/WhoVoteWhat && /usr/bin/node scripts/maj-quotidienne.mjs --commit >> /var/log/votons-maj.log 2>&1
@@ -295,5 +333,6 @@ Rapport : `server/data/rapport-maj.json`. Exit code 1 si une étape échoue (cro
 - Le quiz fonctionne et classe les candidats présents dans les données nettoyées.
 - « 🗳️ Récap des votes » affiche les scrutins (données consolidées depuis l'API).
 - Le back-office est accessible depuis le menu (connexion requise, `CLE_SECRETE` configurée).
+- L'onglet administrateur « 🧪 Positions » affiche les brouillons et permet de les valider ou les rejeter sans modifier les positions avant validation.
 - `https://votons.app/api/contenu` répond en JSON.
 - En cas d'API injoignable, le site reste consultable (repli embarqué).

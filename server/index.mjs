@@ -4,9 +4,10 @@ import path from 'node:path'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { CANDIDATS, THEMES, QUESTIONS, INFOS, RESULTATS_LEGEND } from '../src/data/programmes.mjs'
 import { mettreAJourScrutins, lireScrutins } from './scrutins.mjs'
+import { appliquerDecisionBrouillon, ecrireBrouillons, lireBrouillons } from './brouillons-positions.mjs'
 
 const PORT = Number(process.env.PORT || 4000)
-const DOSSIER = path.resolve('server/data')
+const DOSSIER = path.resolve(process.env.DOSSIER_DONNEES || 'server/data')
 const FICHIER_CONTENU = path.join(DOSSIER, 'contenu.json')
 const VERSION_CONTENU = 2
 
@@ -122,10 +123,22 @@ let etat
 let sauvegardeEnCours = Promise.resolve()
 
 function sauvegarder() {
-  sauvegardeEnCours = sauvegardeEnCours.then(() =>
-    writeFile(FICHIER_CONTENU, JSON.stringify(etat, null, 2)).catch((e) =>
-      console.error('Erreur de sauvegarde :', e.message)))
+  sauvegardeEnCours = sauvegardeEnCours.catch(() => {}).then(() =>
+    writeFile(FICHIER_CONTENU, JSON.stringify(etat, null, 2)).catch((e) => {
+      console.error('Erreur de sauvegarde :', e.message)
+      throw e
+    }))
   return sauvegardeEnCours
+}
+
+async function rechargerContenuDepuisFichier() {
+  try {
+    const stocke = JSON.parse(await readFile(FICHIER_CONTENU, 'utf8'))
+    etat.contenu = harmoniserContenu(stocke.contenu)
+  } catch (erreur) {
+    if (erreur.code !== 'ENOENT') console.error('Erreur de rechargement du contenu :', erreur.message)
+  }
+  return etat.contenu
 }
 
 function creerCompteDefaut() {
@@ -134,7 +147,7 @@ function creerCompteDefaut() {
 }
 
 
-async function initialiser() {
+export async function initialiser() {
   await mkdir(DOSSIER, { recursive: true })
   etat = await chargerEtat()
   if (!etat.contenu) etat.contenu = CONTENU_DEFAUT
@@ -193,7 +206,7 @@ function sessionValide(req) {
 
 const CHAMPS_CONTENU = ['candidats', 'legendes', 'themes', 'questions', 'infos']
 
-async function route(req, res) {
+export async function route(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`)
   const chemin = url.pathname
 
@@ -209,7 +222,7 @@ async function route(req, res) {
   }
 
   if (req.method === 'GET' && chemin === '/api/contenu') {
-    return repondre(res, 200, etat.contenu)
+    return repondre(res, 200, await rechargerContenuDepuisFichier())
   }
 
   if (req.method === 'GET' && chemin === '/api/scrutins') {
@@ -298,6 +311,37 @@ async function route(req, res) {
     if (etat.comptes.length === avant) return repondre(res, 404, { erreur: 'Compte introuvable' })
     await sauvegarder()
     return repondre(res, 200, { ok: true })
+  }
+
+  if (session && req.method === 'GET' && chemin === '/api/admin/positions-a-verifier') {
+    return repondre(res, 200, await lireBrouillons(DOSSIER))
+  }
+
+  if (session && req.method === 'POST' && chemin.startsWith('/api/admin/positions-a-verifier/')) {
+    const id = decodeURIComponent(chemin.slice('/api/admin/positions-a-verifier/'.length))
+    const corps = await lireCorps(req)
+    const donnees = await lireBrouillons(DOSSIER)
+    const index = donnees.brouillons.findIndex((b) => b.id === id)
+    if (index === -1) return repondre(res, 404, { erreur: 'Brouillon introuvable' })
+    if (!['accepter', 'rejeter'].includes(corps.decision)) {
+      return repondre(res, 400, { erreur: 'Décision invalide' })
+    }
+    const brouillon = donnees.brouillons[index]
+    let question = null
+    if (corps.decision === 'accepter') {
+      const resultat = appliquerDecisionBrouillon(etat.contenu, brouillon, {
+        decision: corps.decision,
+        position: corps.position,
+        verificateur: session.identifiant,
+        date: new Date().toISOString(),
+      })
+      etat.contenu = resultat.contenu
+      question = resultat.question
+      await sauvegarder()
+    }
+    donnees.brouillons.splice(index, 1)
+    await ecrireBrouillons(DOSSIER, donnees)
+    return repondre(res, 200, { ok: true, question, brouillons: donnees.brouillons, genereLe: donnees.genereLe })
   }
 
   if (session && (req.method === 'PUT' || req.method === 'POST') && chemin === '/api/admin/contenu') {
